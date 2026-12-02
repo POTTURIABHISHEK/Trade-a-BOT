@@ -66,7 +66,7 @@ export const AGENTS: AgentInfo[] = [
     name: "Strategy",
     job: "Matches each stock against approved rules. Every condition must be true.",
     state: "partly",
-    today: "Matching is built. There is no approved rule yet.",
+    today: "Matching is built. 23 NIFTY option cards are approved for paper trading only; no share rule is approved, none for money.",
   },
   {
     id: "risk",

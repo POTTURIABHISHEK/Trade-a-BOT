@@ -13,7 +13,7 @@ export const AS_OF = "2 Dec 2026";
 export interface MarketSection {
   title: string;
   covers: string;
-  state: "Not built" | "Research only" | "Information only";
+  state: "Not built" | "Research only" | "Information only" | "Paper trading";
   today: readonly string[];
   willShow: readonly string[];
   stillNeeded: readonly string[];
@@ -34,14 +34,16 @@ export const MARKET_SECTIONS = {
   fno: {
     title: "F&O",
     covers: "Futures and options",
-    state: "Research only",
-    today: ["Tests on daily option data. Nothing was judged safe to trade."],
+    state: "Paper trading",
+    today: [
+      "23 NIFTY option situation cards are approved for PAPER trading (the round-W1 system, from 2 Dec 2026).",
+      "Run by Live Paper Day with live Kotak bid / ask; the paper record is in data/live_day_check. No real orders.",
+      "None is approved for real money: that needs the paper month to pass, then your approval.",
+    ],
     willShow: ["Index option prices and expiry dates", "A position's cost and largest possible loss"],
     stillNeeded: [
-      "The Kotak F&O data check",
-      "1-minute option prices",
-      "Live buy and sell prices",
-      "A rule that passes its tests, then your approval",
+      "1-minute option prices (only for exits during the day; the system holds to expiry)",
+      "The paper month to pass, then your approval for real money",
     ],
   },
   shortterm: {

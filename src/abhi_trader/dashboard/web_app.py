@@ -49,8 +49,11 @@ class Dashboard(ThreadingHTTPServer):
     daemon_threads = True
 
     def __init__(self, port: int, screens: Path, controls: Controls, logins: Logins, long_term: Path | None = None,
-                 ipo: Path | None = None, ipo_refresh=None):
-        super().__init__((ONLY_THIS_PC, port), Requests)
+                 ipo: Path | None = None, ipo_refresh=None, bind: str = ONLY_THIS_PC, public_port: int | None = None):
+        # bind / public_port: only for the Docker dashboard (docker/serve_dashboard.py), whose port Docker publishes
+        # on 127.0.0.1 of this PC only. Everywhere else the server listens on this PC only, as before.
+        super().__init__((bind, port), Requests)
+        self.public_port = public_port
         self.screens, self.controls, self.logins = Path(screens).resolve(), controls, logins
         self.long_term = Path(long_term).resolve() if long_term else None     # made by long_term/build_long_term_facts.py
         self.ipo = Path(ipo).resolve() if ipo else None                       # made by ipo_analysis/ipo_scorecard.py
@@ -74,7 +77,7 @@ class Dashboard(ThreadingHTTPServer):
             super().handle_error(request, client_address)
 
     def own_names(self) -> set:
-        return {f"{name}:{self.server_port}" for name in (ONLY_THIS_PC, "localhost")}
+        return {f"{name}:{self.public_port or self.server_port}" for name in (ONLY_THIS_PC, "localhost")}
 
 
 class Requests(BaseHTTPRequestHandler):

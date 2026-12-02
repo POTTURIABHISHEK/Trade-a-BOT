@@ -14,6 +14,13 @@ baseline below lists by file date (not by line) what is new on 2 Dec 2026 and wh
 
 ## 2 Dec 2026: ready to deploy for paper trading
 
+- Dashboard in Docker: "Docker Dashboard.bat" runs it at http://127.0.0.1:8891/ (published on this PC only; `.env`
+  and `data/` mounted read-only). `web_app.Dashboard` takes an optional bind address and public port for this; the
+  default is unchanged (this PC only).
+- Screens corrected: F&O said "Nothing was judged safe to trade" and the Strategy agent "no approved rule". Now:
+  23 NIFTY option cards approved for PAPER trading (round W1), none for real money. Intraday (shares) still has no
+  approved strategy, which is true.
+
 - A restarted or second window never takes a trade twice: if today's 15:05 decision is saved, it is not repeated.
   A window started after 15:15 takes no trade that day (the system was tested deciding at 15:05); the close is still
   marked and the prices saved. Only one Live Paper Day window can run at a time (a lock Windows frees on close).
