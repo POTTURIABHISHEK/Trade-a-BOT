@@ -303,7 +303,9 @@ Code files: built 136, not built 18, partly built 13. 'Built' does not mean read
 | `ai_settings.toml` | AI SETTINGS  (approved 28 Nov 2026) |
 | `data_checks.toml` | DATA CHECK LIMITS: when data is too old, missing or strange to trade on |
 | `ipo_live.toml` | LIVE IPO SETTINGS  (asked by the owner, 2 Dec 2026) |
+| `ipo_sources.toml` | IPO PAGE SOURCES  (owner's decision, 2 Dec 2026) |
 | `market_conditions.toml` | MARKET CONDITION RULES: how each day is described |
+| `market_holidays.toml` | NSE TRADING HOLIDAYS (weekdays the market is closed), typed by the owner from NSE's published holiday list once a |
 | `orb_test.toml` | OPENING RANGE BREAKOUT TEST: rules, costs and pass marks, written before any result |
 | `risk_limits.toml` | MONEY AND RISK LIMITS  (approved 28 Nov 2026) |
 | `sample_download.toml` | SAMPLE DOWNLOAD: which 1-minute history to fetch first and check (used by both sample download tools) |

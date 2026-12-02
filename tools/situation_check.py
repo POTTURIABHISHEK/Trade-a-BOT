@@ -191,9 +191,23 @@ def monthly_expiry_week(nearest: date, second: date = None) -> bool:
     return (second or default_expiry(nearest)).month != nearest.month
 
 
-def trading_days_to(today: date, expiry: date) -> int:
-    """Weekdays after today up to and including the expiry (market holidays are not known here)."""
-    return sum(1 for n in range(1, (expiry - today).days + 1) if (today + timedelta(days=n)).weekday() < 5)
+HOLIDAYS_FILE = ROOT / "config" / "market_holidays.toml"
+
+
+def market_holidays(places=None) -> set:
+    """NSE holidays typed by the owner (config/market_holidays.toml) and those the live tool found itself."""
+    try:
+        typed = {date.fromisoformat(d) for d in tomllib.loads(HOLIDAYS_FILE.read_text(encoding="utf-8"))["holidays"]}
+    except (OSError, KeyError, ValueError):
+        typed = set()
+    return typed | (live.holidays(places) if places is not None else set())
+
+
+def trading_days_to(today: date, expiry: date, closed=()) -> int:
+    """Trading days after today up to and including the expiry: weekdays, less the market holidays in `closed`
+    (the backtests counted the real trading calendar)."""
+    return sum(1 for n in range(1, (expiry - today).days + 1)
+               if (today + timedelta(days=n)).weekday() < 5 and today + timedelta(days=n) not in closed)
 
 
 def looks_like_expiry_day(day: date) -> bool:
@@ -299,6 +313,7 @@ def check(places, call: str, nifty: float, vix: float, expiry: date, now: dateti
         today_is_expiry = looks_like_expiry_day(now.date())
     day = day_facts(places, now.date(), nifty, prev_close, day_high, day_low, up_closes, midcap_move, bank_move,
                     large_at_high, it_move, large_at_low)
+    closed = market_holidays(places)
     out = []
 
     def evaluate(card, others=None):
@@ -307,7 +322,7 @@ def check(places, call: str, nifty: float, vix: float, expiry: date, now: dateti
         until = now + timedelta(seconds=card.suggestion_lives_seconds)
         values = {"market.today_is_expiry": bool(today_is_expiry), "market.in_day_call": call,
                   "market.days_to_expiry": (exp - now.date()).days, **day,
-                  "market.trading_days_to_expiry": trading_days_to(now.date(), exp),
+                  "market.trading_days_to_expiry": trading_days_to(now.date(), exp, closed),
                   "market.monthly_expiry_week": monthly_expiry_week(expiry, second_expiry),
                   "option.max_loss": priced["max_loss"],
                   "option.credit_after_charges": priced["credit_after_charges"],
@@ -516,7 +531,7 @@ def possible_legs(cards, call: str, nifty: float, expiry: date, second: date = N
             return kind(c) == wanted
         if day is None:
             return True
-        days = trading_days_to(now.date(), card_expiry(c, expiry, second, third))
+        days = trading_days_to(now.date(), card_expiry(c, expiry, second, third), market_holidays())
         return day_fits(c, {**day, "market.trading_days_to_expiry": days,
                             "market.monthly_expiry_week": monthly_expiry_week(expiry, second)}, now)
     return sorted({(kind(c), k, card_expiry(c, expiry, second, third)) for c in cards if could_fit(c)

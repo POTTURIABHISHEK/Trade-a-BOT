@@ -1,0 +1,11 @@
+# NSE TRADING HOLIDAYS (weekdays the market is closed), typed by the owner from NSE's published holiday list once a
+# year. The tool does not fetch from NSE. Used by tools/situation_check.py to count TRADING days to an expiry (the
+# "3 days before expiry" situation and the option price estimate), as the backtests did with the real calendar.
+# Holidays found by the live tool itself (Kotak's previous close) are also used: data/live_day_check/market_holidays.csv.
+#
+# ADD the coming year's list when NSE publishes it (format YYYY-MM-DD). A missing holiday makes the
+# "3 days before expiry" situation fire a day late in that week.
+
+holidays = [
+    "2026-12-25",   # Christmas: on NSE's list every year (check against the 2026 list)
+]

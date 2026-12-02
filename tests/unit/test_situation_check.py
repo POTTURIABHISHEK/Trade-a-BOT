@@ -629,3 +629,12 @@ def test_expiry_day_after_up_and_down(places):
     assert (r["sold_strike"], r["bought_strike"], r["expiry"]) == (19150, 18750, "2026-12-22")   # after next
     assert not run(up, expiry_day=False)["matches"]
     assert not run(down)["matches"]                              # yesterday was not a down day
+
+
+def test_trading_days_to_expiry_skip_market_holidays(places):
+    christmas = {date(2026, 12, 25)}
+    assert bs.trading_days_to(date(2026, 12, 23), date(2026, 12, 29)) == 4              # Thu, Fri, Mon, Tue
+    assert bs.trading_days_to(date(2026, 12, 23), date(2026, 12, 29), christmas) == 3   # Fri 25 Dec is closed
+    assert date(2026, 12, 25) in bs.market_holidays()                                    # config/market_holidays.toml
+    live.record_holiday(places, date(2026, 12, 2), "test", at(3))
+    assert date(2026, 12, 2) in bs.market_holidays(places)                               # found by the live tool too

@@ -12,6 +12,18 @@ baseline below lists by file date (not by line) what is new on 2 Dec 2026 and wh
 - Research tools write a plan in `docs/CLIMATE_TEST_PLAN.md` BEFORE the run, and a result doc after.
 - Never committed: `data/` (Kotak data is for personal use only), `.env` (dashboard password), any key.
 
+## 2 Dec 2026: every strategy traced against the backtest; holiday-aware trading days
+
+- All 23 spread cards checked rule by rule against the backtest situations (tools/situation_frequency.py): same
+  conditions, strikes, wings, expiries, expiry-day rules and leftover order. Naked puts and the watch card are not
+  in the system, as tested.
+- 1,210 days (2022 - Nov 2026) replayed through the live fact code against the backtest facts: move, range, up
+  streak, 50 / 200-day trend, previous VIX, VIX 5-day change, yesterday's move, weekday, monthly-expiry week and
+  breadth match. Gap found and fixed: trading days to expiry ignored market holidays (93 days differed, 74 changed
+  the "3 days before expiry" situation); now holidays from `config/market_holidays.toml` (owner types NSE's list once
+  a year) and those found live are skipped: 4 days left, all special-session or end-of-data cases.
+- Known and accepted: the live tool does not run on weekend special sessions (1 Feb 2025 Budget day in 5 years).
+
 ## 2 Dec 2026: paper trades behave like real trades; no stoppers in the live day
 
 - A trade is taken only with a LIVE bid (sold leg) and ask (bought leg) with at least one lot (65) on offer at that
