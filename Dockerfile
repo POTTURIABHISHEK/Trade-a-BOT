@@ -8,7 +8,8 @@ WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
-RUN npm test && npm run build
+# one test file at a time: the Docker VM is small and parallel workers time out starting (2 Dec 2026)
+RUN npx vitest run --no-file-parallelism && npm run build
 
 FROM python:3.12.6-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 TZ=Asia/Kolkata
