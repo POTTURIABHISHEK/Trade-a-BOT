@@ -190,6 +190,50 @@ def check_git(r: Report) -> None:
 def check_account(r: Report, places, today: date) -> None:
     import paper_portfolio as pp
     r.ok(pp.account_line(places, today).strip())
+    stopped = pp.stop_reason(places)
+    if stopped:
+        r.warn(f"The Stop switch is ON ({stopped}): no new paper trade will be taken. Resume it on the dashboard "
+               "(System) or: python -I tools/stop_switch.py resume \"why\".")
+    else:
+        r.ok("Stop switch is off: new paper trades allowed.")
+    month = pp.month_result(places, today)
+    (r.ok if month > -pp.MONTH_LOSS_LIMIT else r.warn)(
+        f"Business rules: 1 lot ({pp.LOT}), most a trade can lose Rs {pp.MAX_LOSS_PER_TRADE:,.0f}, month limit "
+        f"Rs {-pp.MONTH_LOSS_LIMIT:,.0f}; this month so far Rs {month:+,.0f}"
+        + ("." if month > -pp.MONTH_LOSS_LIMIT else ": LIMIT REACHED, no new trade until next month."))
+
+
+def check_segments(r: Report, today: date) -> None:
+    """Every market segment in one format: what it may paper trade today, and why not."""
+    import json
+    sys.path.insert(0, str(ROOT / "long_term"))
+    from abhi_trader.dashboard.controls import Controls
+    r.lines.append("  -- SEGMENTS --")
+    state = Controls(ROOT).strategy_test()
+    r.ok(f"1. Intraday (shares): WATCH ONLY. No share strategy has passed its test (opening range breakout: "
+         f"orb-in-1 failed, orb-in-2 {state or 'unknown'}), so no share trade is taken. The in-day day call runs "
+         "inside Live Paper Day.")
+    r.ok("2. F&O: PAPER TRADING. The round-W1 system (checks above) runs in Live Paper Day.")
+    try:
+        import paper_long_term as pl
+        st = json.loads(pl.STATE.read_text(encoding="utf-8")) if pl.STATE.is_file() else pl.new_state()
+        newest = pl.newest_daily_file()
+        stopped = pl.stop_reason(ROOT)
+        if st["processed_through"] is None:
+            r.warn(f"3. Long term: PAPER TRADING, WAITING for the first buys at the {st['start']} month-end close. "
+                   f"NSE daily files saved up to {newest}: run Long Term Paper Trading.bat (downloads them first).")
+        else:
+            r.ok(f"3. Long term: PAPER TRADING (Rs {st['capital']:,.0f}, {pl.SLOTS} shares); processed through "
+                 f"{st['processed_through']}, NSE files to {newest}.")
+        if stopped:
+            r.warn(f"   Long term: Stop switch is ON ({stopped}): no new share is bought.")
+    except Exception as error:                                   # a broken segment must show, not stop the others
+        r.stop(f"3. Long term: cannot be read ({type(error).__name__}: {error}).")
+    result = ROOT / "docs" / "SHORT_TERM_RESULT.md"
+    text = result.read_text(encoding="utf-8") if result.is_file() else ""
+    line = next((x.strip("* ") for x in text.splitlines() if "versions met the target" in x), None)
+    r.ok("4. Short term (swing): NOT PAPER TRADED: no swing strategy passed its test"
+         + (f" (Round 1: {line.rstrip('.')})." if line else " (docs/SHORT_TERM_RESULT.md)."))
 
 
 def check_tests(r: Report) -> None:
@@ -215,6 +259,7 @@ def run(places=None, now: datetime = None, tests: bool = False) -> Report:
     check_running(r, places)
     check_git(r)
     check_account(r, places, now.date())
+    check_segments(r, now.date())
     if tests:
         check_tests(r)
     if now.weekday() >= 5:

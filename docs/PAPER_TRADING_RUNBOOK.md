@@ -3,6 +3,27 @@
 Paper only: the tool has no order code. Kotak data is for personal use only. The key is typed in the window,
 hidden, and never saved.
 
+## The four segments
+
+| Segment | Paper trading? | How |
+|---|---|---|
+| Intraday (shares) | Watch only | No share strategy has passed its test; the in-day day call runs inside Live Paper Day |
+| F&O | Yes: round-W1 system, Rs 1.5 lakh | **Live Paper Day.bat**, every market day |
+| Long term | Yes: momentum top 10, Rs 1 lakh, 6-month hold | **Long Term Paper Trading.bat**, after the close (downloads NSE's daily files first, owner-approved 2 Dec 2026) |
+| Short term (swing) | No | Round 1: 0 of 6 versions met the target |
+
+**Paper trading preflight.bat** shows all four in one list.
+
+## Business rules (enforced in the code, whatever a card says)
+
+- F&O: 1 lot (65) per trade; a trade that could lose more than Rs 31,500 is refused; all open spreads within
+  Rs 1.5 lakh; no new trade once the month has lost 20% (Rs 30,000); live bid / ask with a full lot only.
+- The **Stop switch** (dashboard System page, or `python -I tools/stop_switch.py stop "why"`) stops every new paper
+  trade: F&O entries and long-term buys. Held long-term shares are still sold on time; open spreads still settle.
+- Not yet reconciled: `config/risk_limits.toml` (Rs 60,000, Rs 300 a trade, 2 open positions) was written for
+  intraday shares. The F&O paper system goes beyond it by design. **Before any real money the owner must decide
+  which limits apply.**
+
 ## Once (setup)
 
 1. Double-click **Paper Trading Preflight.bat**. Every line must be OK or WARN; a STOP must be fixed first. It also

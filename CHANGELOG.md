@@ -12,6 +12,20 @@ baseline below lists by file date (not by line) what is new on 2 Dec 2026 and wh
 - Research tools write a plan in `docs/CLIMATE_TEST_PLAN.md` BEFORE the run, and a result doc after.
 - Never committed: `data/` (Kotak data is for personal use only), `.env` (dashboard password), any key.
 
+## 2 Dec 2026: every segment tested as deployed; business rules enforced
+
+- F&O paper portfolio now enforces the business rules on every trade, whatever a card says: 1 lot (65), most a
+  trade can lose Rs 31,500, no new trade once the month has lost 20% (Rs 30,000). Before, only capital and live
+  prices were checked.
+- The Stop switch (dashboard / tools/stop_switch.py) now stops new paper trades: F&O entries and long-term buys.
+  Before, it was shown on the dashboard but nothing in paper trading read it.
+- Long term: a run stopped between writing the trades and saving the state no longer books the same trades again
+  (rows are written once).
+- Preflight shows the four segments in one format (intraday watch only, F&O paper, long term paper / waiting,
+  short term not traded), the Stop switch and this month's result against the limit.
+- Tests: business rules, Stop switch, a 10-day soak of the live day (every rule checked after each day), long-term
+  Stop and crash re-run.
+
 ## 2 Dec 2026: ready to deploy for paper trading
 
 - Dashboard in Docker: "Docker Dashboard.bat" runs it at http://127.0.0.1:8891/ (published on this PC only; `.env`

@@ -66,3 +66,64 @@ def test_preflight_reads_the_setup(places, monkeypatch):
     assert "all 23 cards it trades are attached" in text
     assert "type 2 day(s)" in text and "2026-12-01, 2026-12-02" in text            # history ends 30 Nov
     assert "ACCOUNT (paper): capital Rs 150,000" in text
+
+
+# ---------------------------------------------------------------- business rules, enforced whatever a card says
+def test_the_stop_switch_blocks_new_paper_trades(places):
+    from abhi_trader.orchestrator.stop_control import StopControl
+    from abhi_trader.shared.clock import Clock
+    StopControl(places.calls.parents[2] / "runtime" / "dry_run", Clock()).stop("owner test")
+    out, text = trade.run(places, trade.Market(-1.2, trade.at(1)))
+    assert [(t["decision"], t["reason"].startswith("Stop switch is on (owner test)")) for t in out["portfolio"]] == [
+        ("skipped", True)]
+
+
+def _one_saved(places):
+    """Today's saved situation entry for trade I, from a real run, as take() gets it."""
+    out, _ = trade.run(places, trade.Market(-1.2, trade.at(1)))
+    return out["saved"]
+
+
+def test_more_than_one_lot_is_refused(places):
+    saved = [{**s, "lot": "130"} for s in _one_saved(places)]
+    [row] = pp.take(places, saved, trade.at(2, 15, 5))
+    assert (row["decision"], row["reason"]) == ("skipped", "business rule: 1 lot (65) per trade")
+
+
+def test_a_trade_that_could_lose_more_than_31500_is_refused(places):
+    saved = [{**s, "bought_strike": float(s["sold_strike"]) - 600} for s in _one_saved(places)]   # 600-point wing
+    [row] = pp.take(places, saved, trade.at(2, 15, 5))
+    assert row["decision"] == "skipped" and "above Rs 31,500 a trade" in row["reason"]
+
+
+def test_no_new_trade_after_the_month_lost_20_percent(places, monkeypatch):
+    saved = _one_saved(places)
+    monkeypatch.setattr(pp, "month_result", lambda p, d: -30_000.0)
+    [row] = pp.take(places, saved, trade.at(2, 15, 5))
+    assert row["decision"] == "skipped" and "reached the -20% limit" in row["reason"]
+
+
+# ---------------------------------------------------------------- soak: many days in a row, as deployed
+def test_ten_trading_days_in_a_row_keep_every_business_rule(places):
+    moves = [-1.2, 0.3, -0.4, 0.9, -0.2, 0.1, -1.5, 0.6, 0.2, -0.3]
+    days = [1, 2, 3, 4, 7, 8, 9, 10, 11, 14]                    # Dec 2026 weekdays (no holiday among them)
+    for d, move in zip(days, moves):
+        prev = live.history(places)[-1]["close"]
+        _, text = trade.run(places, trade.Market(move, trade.at(d), prev=prev))
+        assert "Day done." in text, f"{d} Dec did not finish:\n{text[-800:]}"
+        assert live.history(places)[-1]["day"] == f"2026-12-{d:02d}"          # each day's prices saved
+        book = live.read_rows(pp.book(places))
+        taken = [r for r in book if r["decision"] == "taken"]
+        assert len({r["id"] for r in book}) == len(book)                      # never booked twice
+        assert all(int(r["lot"]) == pp.LOT for r in taken)
+        assert all(r["price_source"] == pp.LIVE for r in taken)               # only live bid / ask
+        today = trade.at(d).date()
+        assert pp.capital(pp.open_rows(places, today)) <= pp.CAPITAL         # within Rs 1.5 lakh every day
+        for r in taken:
+            loss = pp.worst_loss([(pp.legs(r), float(r["credit_after_charges"]), int(r["lot"]))])
+            assert loss <= pp.MAX_LOSS_PER_TRADE
+        held = pp.open_rows(places, today)
+        marked = {m["id"] for m in live.read_rows(pp.mtm_file(places)) if m["day"] == today.isoformat()}
+        assert {r["id"] for r in held if r["expiry"] > today.isoformat()} <= marked   # every open spread marked
+    assert any(r["decision"] == "taken" for r in live.read_rows(pp.book(places)))
+    assert any(r["result"] is not None for r in pp.settle(places))                  # expiries settled

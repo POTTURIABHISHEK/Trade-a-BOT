@@ -18,8 +18,15 @@ from datetime import date, datetime
 
 import live_day_check as live
 import situation_check as sc
+from abhi_trader.orchestrator.stop_control import StopControl
+from abhi_trader.shared.clock import Clock
 
 CAPITAL = 150_000.0
+# BUSINESS RULES of the round-W1 system (docs/ROI_LOOP_RESULT.md pass mark), enforced on every trade, whatever a card
+# says: 1 lot, most it can lose Rs 31,500, no new trade once the month has lost 20% of the capital.
+LOT = 65
+MAX_LOSS_PER_TRADE = 31_500.0
+MONTH_LOSS_LIMIT = 0.20 * CAPITAL
 PRIORITY = "DFAEBIGHC"                       # 2022-24 return on capital, best first (tools/roi_loop_l1.py)
 FIELDS = ("id", "day", "time", "trade", "cards", "kind", "expiry", "sold_strike", "bought_strike", "sold_price",
           "bought_price", "price_source", "credit_after_charges", "lot", "capital_after", "decision", "reason")
@@ -98,16 +105,49 @@ def candidates(saved: list) -> list:
     return sorted(out, key=lambda x: PRIORITY.index(x[0]))
 
 
+def stop_reason(places):
+    """The Stop switch (dashboard Stop / tools/stop_switch.py): when on, no new paper trade is taken."""
+    folder = places.calls.parents[2] / "runtime" / "dry_run"
+    folder.mkdir(parents=True, exist_ok=True)
+    return StopControl(folder, Clock()).stopped_reason()
+
+
+def month_result(places, today: date) -> float:
+    """This month so far: spreads settled this month plus the latest marks of the open ones."""
+    month = today.isoformat()[:7]
+    done = sum(r["result"] for r in settle(places) if r["result"] is not None and r["expiry"][:7] == month)
+    marks = latest_marks(places)
+    return done + sum(marks.get(r["id"], 0.0) for r in open_rows(places, today))
+
+
+def rule_breach(places, new: list, today: date, stopped, month: float):
+    """Why this trade may not be taken under the business rules, or None."""
+    if stopped:
+        return f"Stop switch is on ({stopped}): no new trade"
+    if any(int(r["lot"]) != LOT for r in new):
+        return f"business rule: 1 lot ({LOT}) per trade"
+    loss = worst_loss([(legs(r), float(r["credit_after_charges"]), int(r["lot"])) for r in new])
+    if loss > MAX_LOSS_PER_TRADE:
+        return f"business rule: it could lose Rs {loss:,.0f}, above Rs {MAX_LOSS_PER_TRADE:,.0f} a trade"
+    if month <= -MONTH_LOSS_LIMIT:
+        return (f"business rule: this month's result Rs {month:,.0f} reached the -20% limit "
+                f"(Rs {-MONTH_LOSS_LIMIT:,.0f}); no new trade until next month")
+    return None
+
+
 def take(places, saved: list, now: datetime) -> list:
     """Decides and saves today's portfolio entries. Returns the saved rows (taken and skipped)."""
     held = open_rows(places, now.date())
+    stopped, month = stop_reason(places), month_result(places, now.date())
     out = []
     for letter, rows in candidates(saved):
         new = [{**r, "trade": letter} for r in rows]
         need = capital(held + new)
         live_prices = all(r["price_source"] == LIVE for r in new)
-        ok = need <= CAPITAL and live_prices
-        reason = ("" if ok else "no live bid / ask with a full lot for every leg: a real order could not be placed"
+        breach = rule_breach(places, new, now.date(), stopped, month)
+        ok = need <= CAPITAL and live_prices and breach is None
+        reason = ("" if ok else breach if breach
+                  else "no live bid / ask with a full lot for every leg: a real order could not be placed"
                   if not live_prices else f"capital: would need Rs {need:,.0f} of Rs {CAPITAL:,.0f}")
         for r in new:
             row = {"id": f"{now:%Y%m%d}-{letter}-{r['kind']}-{float(r['sold_strike']):g}-{r['expiry']}",

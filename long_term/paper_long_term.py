@@ -22,7 +22,10 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 import strategy_search as ss                   # noqa: E402
+from abhi_trader.orchestrator.stop_control import StopControl   # noqa: E402
+from abhi_trader.shared.clock import Clock      # noqa: E402
 
 START = date(2026, 11, 30)                     # first buys at this month-end close (plan section 13)
 CAPITAL = 100_000.0
@@ -56,7 +59,15 @@ def save_state(state: dict, path: Path = STATE) -> None:
     tmp.replace(path)
 
 
+def row_key(r: dict) -> tuple:
+    return (str(r["day"]), str(r["action"]), str(r["slot"]), str(r["share"]))
+
+
 def append_rows(rows: list, path: Path = TRADES) -> None:
+    """Adds ledger rows; a row already written (same day, action, slot, share) is never written twice, so a run
+    stopped between writing the rows and saving the state does not book the same trade again."""
+    have = {row_key(r) for r in read_rows(path)}
+    rows = [r for r in rows if row_key(r) not in have]
     if not rows:
         return
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -97,8 +108,16 @@ def sell(slot: dict, k: int, price: float, day: date, why: str) -> dict:
             "money": round(slot["money"], 2), "change": round(r, 5), "why": why}
 
 
-def step(state: dict, m: dict, month_end: set, i: int) -> list:
-    """Process one saved trading day i. Returns the ledger rows it made."""
+def stop_reason(root: Path = ss.b.ROOT):
+    """The Stop switch (dashboard Stop / tools/stop_switch.py): when on, no new paper buy is made."""
+    folder = Path(root) / "runtime" / "dry_run"
+    folder.mkdir(parents=True, exist_ok=True)
+    return StopControl(folder, Clock()).stopped_reason()
+
+
+def step(state: dict, m: dict, month_end: set, i: int, stopped=None) -> list:
+    """Process one saved trading day i. Returns the ledger rows it made. With the Stop switch on (stopped = its
+    reason) held shares are still sold on time, but no new share is bought."""
     c, seg, dates, names = m["close"], m["seg"], m["dates"], list(m["names"])
     day, rows = dates[i], []
     for k, slot in enumerate(state["slots"]):
@@ -119,7 +138,7 @@ def step(state: dict, m: dict, month_end: set, i: int) -> list:
         if state["nifty_start"] is None:
             state["nifty_start"] = {"day": day.isoformat(), "close": float(m["nifty"][i])}
         held = {s["pos"]["share"] for s in state["slots"] if s["pos"]}
-        queue = [j for j in candidates(m, i) if names[j] not in held]
+        queue = [] if stopped else [j for j in candidates(m, i) if names[j] not in held]
         for k, slot in enumerate(state["slots"]):
             if slot["pos"] is None and queue:
                 j = queue.pop(0)
@@ -134,7 +153,7 @@ def step(state: dict, m: dict, month_end: set, i: int) -> list:
     return rows
 
 
-def run(state: dict, m: dict) -> list:
+def run(state: dict, m: dict, stopped=None) -> list:
     """Every saved day after processed_through. Returns new ledger rows. The newest saved day waits for the next
     run: it can only be called a month-end once the following trading day is saved."""
     done = date.fromisoformat(state["processed_through"]) if state["processed_through"] else None
@@ -147,7 +166,7 @@ def run(state: dict, m: dict) -> list:
             continue
         if state["nifty_start"] is None and not (i in month_end and d >= START):
             continue                               # nothing is held before the first buys
-        rows += step(state, m, month_end, i)
+        rows += step(state, m, month_end, i, stopped)
     return rows
 
 
@@ -263,7 +282,10 @@ def main() -> int:
         ss.make_cache()
         m = ss.load_cache()
     state = load_state()
-    rows = run(state, m)
+    stopped = stop_reason()
+    if stopped:
+        print(f"The Stop switch is ON ({stopped}): held shares are sold on time, no new share is bought.")
+    rows = run(state, m, stopped)
     append_rows(rows)
     save_state(state)
     sm = summary(state, read_rows(), m)

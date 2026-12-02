@@ -78,3 +78,23 @@ def test_ledger_is_append_only(tmp_path):
     pl.append_rows([dict(row, slot=1)], path)
     got = pl.read_rows(path)
     assert [r["slot"] for r in got] == ["0", "1"] and path.read_text(encoding="utf-8").count("day,action") == 1
+
+
+def test_stop_switch_blocks_new_buys_but_not_sells(monkeypatch):
+    monkeypatch.setattr(pl, "candidates", fake_candidates)
+    m = market()
+    st = pl.new_state()
+    held = pl.run(st, m)                                        # bought at the start, sold after 6 months, bought again
+    stopped_state = pl.new_state()
+    rows = pl.run(stopped_state, m, stopped="owner test")
+    assert any(r["action"] == "BUY" for r in held)
+    assert not any(r["action"] == "BUY" for r in rows) and all(s["pos"] is None for s in stopped_state["slots"])
+
+
+def test_a_rerun_after_a_crash_does_not_book_twice(tmp_path, monkeypatch):
+    monkeypatch.setattr(pl, "candidates", fake_candidates)
+    rows = pl.run(pl.new_state(), market())
+    path = tmp_path / "paper_trades.csv"
+    pl.append_rows(rows, path)
+    pl.append_rows(rows, path)                                  # the state was not saved: the same rows come again
+    assert len(pl.read_rows(path)) == len(rows)
