@@ -57,7 +57,8 @@ class DayCheckScreen:
             saved = {b["day"] for b in bars}
             target = today if today.weekday() < 5 and today.isoformat() not in saved else next_weekday(today)
             earlier = [b for b in bars if b["day"] < target.isoformat()]
-            missing = live.weekdays_between(date.fromisoformat(earlier[-1]["day"]), target) if earlier else []
+            missing = live.weekdays_between(date.fromisoformat(earlier[-1]["day"]), target,
+                                            live.holidays(self.places)) if earlier else []
             scored = live.outcomes(self.places)
             judged = live.judge(scored)
             by_day = {c["day"]: c for c in calls}

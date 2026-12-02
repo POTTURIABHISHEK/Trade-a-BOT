@@ -12,6 +12,21 @@ baseline below lists by file date (not by line) what is new on 2 Dec 2026 and wh
 - Research tools write a plan in `docs/CLIMATE_TEST_PLAN.md` BEFORE the run, and a result doc after.
 - Never committed: `data/` (Kotak data is for personal use only), `.env` (dashboard password), any key.
 
+## 2 Dec 2026: paper trades behave like real trades; no stoppers in the live day
+
+- A trade is taken only with a LIVE bid (sold leg) and ask (bought leg) with at least one lot (65) on offer at that
+  price; an estimated price or a thin quote is skipped with the reason ("a real order could not be placed").
+- Order ticket for each trade, hedge first: 1. BUY the protective option at the ask, 2. SELL at the bid; net credit
+  after charges and the most it can lose.
+- At 15:31 every open spread is marked at its real cost to close (buy back at the ask, sell the hedge at the bid,
+  plus charges): `data/live_day_check/portfolio_mark_to_market.csv`.
+- Account view (live window, option 9): capital, realised and unrealised result, equity, margin used and free.
+- No more stoppers: a market holiday is found from Kotak's previous close and recorded
+  (`data/live_day_check/market_holidays.csv`); a missed trading day is typed in the live window (the last one's close
+  and VIX offered from Kotak) instead of stopping the day. Every gap check skips recorded holidays.
+- The live window now says to stay open until about 15:47 (prices are saved at 15:46), not 15:32.
+- Tests: `tests/unit/test_live_paper_trade.py` (a paper trade end to end, thin quote, holiday, missed day).
+
 ## 2 Dec 2026: baseline commit (paper trading of the round-W1 system starts)
 
 ### NEW today: the options system that is now paper traded

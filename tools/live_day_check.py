@@ -77,9 +77,28 @@ def history(places: Places) -> list:
     return [{"day": d, **v} for d, v in sorted(days.items()) if date.fromisoformat(d).weekday() < 5]
 
 
-def weekdays_between(last: date, target: date) -> list:
+HOLIDAY_FIELDS = ("day", "found_by", "recorded_at")
+
+
+def holidays_file(places: Places) -> Path:
+    return places.calls.parent / "market_holidays.csv"
+
+
+def holidays(places: Places) -> set:
+    """Weekdays the market was closed, as found from Kotak's previous close (tools/live_paper_day.py)."""
+    return {date.fromisoformat(r["day"]) for r in read_rows(holidays_file(places))}
+
+
+def record_holiday(places: Places, day: date, found_by: str, now: datetime) -> None:
+    if day not in holidays(places):
+        append_row(holidays_file(places), HOLIDAY_FIELDS,
+                   {"day": day.isoformat(), "found_by": found_by, "recorded_at": now.isoformat(timespec="seconds")})
+
+
+def weekdays_between(last: date, target: date, closed=()) -> list:
+    """Weekdays after `last` and before `target`, leaving out recorded market holidays (`closed`)."""
     return [last + timedelta(days=n) for n in range(1, (target - last).days)
-            if (last + timedelta(days=n)).weekday() < 5]
+            if (last + timedelta(days=n)).weekday() < 5 and last + timedelta(days=n) not in closed]
 
 
 def add_prices(places: Places, day: date, values: dict, now: datetime) -> None:
@@ -133,7 +152,7 @@ def make_call(places: Places, target: date, now: datetime, closed_confirmed: boo
     bars = [b for b in history(places) if b["day"] < target.isoformat()]
     if not bars:
         raise Refused("No earlier prices.")
-    gaps = weekdays_between(date.fromisoformat(bars[-1]["day"]), target)
+    gaps = weekdays_between(date.fromisoformat(bars[-1]["day"]), target, holidays(places))
     if gaps and not closed_confirmed:
         raise Refused(f"Prices end on {bars[-1]['day']}. Missing weekdays: {', '.join(map(str, gaps))}. Add each "
                       "day the market traded; confirm only if it was closed on all of them.")
@@ -248,7 +267,7 @@ def menu(places: Places = None, ask=input, say=print, clock=lambda: datetime.now
             elif choice == "2":
                 target = ask_day("Call for which day", now.date(), ask)
                 before = [b for b in history(places) if b["day"] < target.isoformat()]
-                gaps = weekdays_between(date.fromisoformat(before[-1]["day"]), target) if before else []
+                gaps = weekdays_between(date.fromisoformat(before[-1]["day"]), target, holidays(places)) if before else []
                 confirmed = bool(gaps) and ask(
                     f"No prices for: {', '.join(map(str, gaps))}. Was the market CLOSED on every one of these days? "
                     "Type yes only if sure: ").strip().lower() == "yes"

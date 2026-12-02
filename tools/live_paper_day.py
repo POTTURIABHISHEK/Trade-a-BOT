@@ -65,14 +65,57 @@ KOTAK_FO_FILE = "https://lapi.kotaksecurities.com/wso2-scripmaster/v1/prod/{day:
 EPOCH_1980 = datetime(1980, 1, 1, tzinfo=timezone.utc)       # Kotak / NSE contract files count seconds from 1980
 
 
-def fill_missing_days(places, now: datetime, send, say) -> list:
-    """Nothing is fetched from NSE: missing finished days must be typed (option 1). Returns [] when none is missing."""
+FULL_LOT = 65                      # a price counts only if at least one NIFTY lot is offered there (as a real fill)
+CLOSE_MATCH = 0.05                 # points: Kotak's previous close equal to the last saved close = no session between
+
+
+def _typed_number(ask, question: str, default=None) -> float:
+    while True:
+        text = ask(question + (f" [Enter = {default:,.2f}]" if default is not None else "") + ": ").strip()
+        if not text and default is not None:
+            return default
+        try:
+            value = float(text.replace(",", ""))
+            if value > 0:
+                return value
+        except ValueError:
+            pass
+
+
+def fill_missing_days(places, now: datetime, n: dict, v: dict, say, ask=None) -> list:
+    """Missing weekdays between the last saved day and today. Nothing is fetched from NSE.
+    - Kotak's previous close equals the last saved close: no session happened, so they were market holidays
+      (recorded, the day carries on).
+    - Otherwise a trading day is missing: typed here when the window can ask (the last one's close and VIX are
+      offered from Kotak's previous close); a day typed "closed" is recorded as a holiday. Without a window: stop."""
     known = live.history(places)
-    missing = live.weekdays_between(date.fromisoformat(known[-1]["day"]), now.date())
-    if missing:
+    missing = live.weekdays_between(date.fromisoformat(known[-1]["day"]), now.date(), live.holidays(places))
+    if not missing:
+        return []
+    prev = n.get("prev_close")
+    if prev is not None and abs(prev - known[-1]["close"]) <= CLOSE_MATCH:
+        for d in missing:
+            live.record_holiday(places, d, "Kotak previous close = last saved close", now)
+        say(f"Market holiday(s) found and recorded: {', '.join(map(str, missing))} (Kotak's previous close "
+            f"{prev:,.2f} is the last saved close).")
+        return missing
+    if ask is None:
         raise SourceError(f"prices end on {known[-1]['day']}. Type {', '.join(map(str, missing))} with option 1 of "
                           "Live Day Check (from NSE's website in your browser), then start again.")
-    return []
+    say(f"Prices end on {known[-1]['day']}; missing: {', '.join(map(str, missing))}. Type each from NSE's website "
+        "(the tool does not fetch from NSE). Type closed if the market was closed that day.")
+    for d in missing:
+        if ask(f"{d}: type closed if the market was closed, else press Enter: ").strip().lower() == "closed":
+            live.record_holiday(places, d, "owner typed closed", now)
+            continue
+        last = d == missing[-1]
+        values = {"open": _typed_number(ask, f"{d} NIFTY open"), "high": _typed_number(ask, f"{d} NIFTY high"),
+                  "low": _typed_number(ask, f"{d} NIFTY low"),
+                  "close": _typed_number(ask, f"{d} NIFTY close", prev if last else None),
+                  "vix_close": _typed_number(ask, f"{d} India VIX close", v.get("prev_close") if last else None)}
+        live.add_prices(places, d, values, now)
+        say(f"Saved {d}.")
+    return missing
 
 
 def read_kotak_fo(raw: bytes, today: date) -> tuple:
@@ -352,13 +395,12 @@ def news_now(places, now, news_send) -> str:
 
 
 def run_day(key, places, *, send=kotak.send_over_https, nse_send=kotak.send_over_https, clock=None,
-            sleep=time.sleep, say=print, news_send=news_check.news.send_get) -> dict:
+            sleep=time.sleep, say=print, news_send=news_check.news.send_get, ask=None) -> dict:
     clock = clock or (lambda: datetime.now(live.INDIA))
     now = clock()
     today = now.date()
     if today.weekday() >= 5:
         raise SourceError("the market is closed at weekends")
-    fill_missing_days(places, now, nse_send, say)
     contracts, expiries = option_contracts(today, nse_send)
     is_expiry = today in expiries
     nxt = min(e for e in expiries if e > today)
@@ -373,6 +415,7 @@ def run_day(key, places, *, send=kotak.send_over_https, nse_send=kotak.send_over
     n, v = k.quote("check NIFTY", INDEX), k.quote("check VIX", VIX)
     if n is None or v is None:
         raise SourceError("DATA FLOW FAILED: Kotak gave no NIFTY or VIX price (see live_quotes.csv). Type by hand today.")
+    fill_missing_days(places, now, n, v, say, ask)                       # holidays recorded; missing days typed here
     probe = log_leg_quotes(k, every_leg(n["ltp"], nxt, second, third)[:1], contracts, "check")
     say(f"DATA FLOW OK: NIFTY {n['ltp']:,.2f}, India VIX {v['ltp']:.2f}, option quote "
         f"{'received' if any(probe.values()) else 'NOT received (situation prices will be estimates)'}.")
@@ -411,11 +454,17 @@ def run_day(key, places, *, send=kotak.send_over_https, nse_send=kotak.send_over
         legs = wanted_legs(call, n["ltp"], nxt, second, third)
         got = log_leg_quotes(k, legs, contracts, "situation")
         typed = {}
+        thin = 0
         for side, strike, act, _, exp in legs:
             q = got.get((side, strike, exp))
             price = q and (q["bid"] if act == "sell" else q["ask"])
-            if price:
-                typed[(side, strike, exp)] = price
+            size = q and (q["bid_quantity"] if act == "sell" else q["ask_quantity"])
+            if price and size is not None and size >= FULL_LOT:
+                typed[(side, strike, exp)] = price           # sell at the bid, buy at the ask, a full lot there
+            elif price:
+                thin += 1
+        if thin:
+            say(f"{thin} leg price(s) had less than one lot ({FULL_LOT}) at the best bid / ask: not used as a fill.")
         now = clock()
         ohlc = n.get("day")
         midcap, bank = index_move(k.quote("situation MIDCAP 100", MIDCAP)), index_move(k.quote("situation BANK", BANK))
@@ -441,6 +490,11 @@ def run_day(key, places, *, send=kotak.send_over_https, nse_send=kotak.send_over
     c = k.quote("close NIFTY", INDEX)
     if c is not None:
         log_leg_quotes(k, every_leg(c["ltp"], nxt, second, third), contracts, "close")
+    held = pp.open_legs(places, today)
+    if held:                                          # mark every open spread at its real cost to close now
+        marks = pp.mark(places, log_leg_quotes(k, held, contracts, "mark"), clock())
+        say(f"Open spreads marked at the close: {len(marks)} of {len(held) // 2}.")
+        say(pp.account_line(places, today))
     todays = {r["symbol"] for r in live.read_rows(news_stocks.file(places)) if r["made_at"][:10] == today.isoformat()}
     filled = news_stocks.record_close(places, today.isoformat(), stock_prices(k, sorted(todays), numbers, "close"))
     if todays:
@@ -456,7 +510,7 @@ NOTE = """
 LIVE PAPER DAY (read-only: no order can be sent; the tool has no order code)
 It reads NIFTY, India VIX and NIFTY option quotes from Kotak with your consumer key, and NSE's public files.
 You reported that Kotak allows the data for PERSONAL USE ONLY. Do not share or sell it.
-Keep this window open until about 15:32. Closing it stops the day; nothing is lost that was already saved.
+Keep this window open until about 15:47 (today's prices are saved at 15:46). Closing it stops the day; nothing is lost that was already saved.
 """
 
 
@@ -475,7 +529,7 @@ def main(argv=None):
             print("Stopped. Nothing was connected.")
             return 0
         key = kotak.ConsumerKey(getpass.getpass("STEP 2: paste your Kotak consumer key (hidden), then press Enter: "))
-        run_day(key, live.Places())
+        run_day(key, live.Places(), ask=input)
         return 0
     except (SourceError, live.Refused) as error:
         print(f"STOPPED: {error}")

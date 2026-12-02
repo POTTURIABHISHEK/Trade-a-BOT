@@ -21,8 +21,10 @@ import situation_check as sc
 
 CAPITAL = 150_000.0
 PRIORITY = "DFAEBIGHC"                       # 2022-24 return on capital, best first (tools/roi_loop_l1.py)
-FIELDS = ("day", "time", "trade", "cards", "kind", "expiry", "sold_strike", "bought_strike", "sold_price",
+FIELDS = ("id", "day", "time", "trade", "cards", "kind", "expiry", "sold_strike", "bought_strike", "sold_price",
           "bought_price", "price_source", "credit_after_charges", "lot", "capital_after", "decision", "reason")
+MTM_FIELDS = ("day", "time", "id", "sold_ask", "bought_bid", "cost_to_close", "unrealised")
+LIVE = "typed real"                          # a real order needs a live bid / ask; an estimate is not tradable
 A = ("quiet_up", "narrow_range", "rise_streak", "midcap_leads", "bank_leads", "many_at_high", "vix_5day_fall",
      "monthly_expiry_week")
 B = ("3_days_to_expiry", "monday", "uptrend", "vix_12_16", "it_up", "first_fall")
@@ -41,6 +43,10 @@ TRADE = {**{f"nifty_{n}_put_spread_3pct_400": "A" for n in A},
 
 def book(places) -> "Path":
     return places.calls.parent / "portfolio_paper.csv"
+
+
+def mtm_file(places) -> "Path":
+    return places.calls.parent / "portfolio_mark_to_market.csv"
 
 
 def legs(row) -> list:
@@ -99,16 +105,20 @@ def take(places, saved: list, now: datetime) -> list:
     for letter, rows in candidates(saved):
         new = [{**r, "trade": letter} for r in rows]
         need = capital(held + new)
-        ok = need <= CAPITAL
+        live_prices = all(r["price_source"] == LIVE for r in new)
+        ok = need <= CAPITAL and live_prices
+        reason = ("" if ok else "no live bid / ask with a full lot for every leg: a real order could not be placed"
+                  if not live_prices else f"capital: would need Rs {need:,.0f} of Rs {CAPITAL:,.0f}")
         for r in new:
-            row = {"day": now.date().isoformat(), "time": now.strftime("%H:%M"), "trade": letter,
+            row = {"id": f"{now:%Y%m%d}-{letter}-{r['kind']}-{float(r['sold_strike']):g}-{r['expiry']}",
+                   "day": now.date().isoformat(), "time": now.strftime("%H:%M"), "trade": letter,
                    "cards": " + ".join(r["cards"]), "kind": r["kind"], "expiry": r["expiry"],
                    "sold_strike": r["sold_strike"], "bought_strike": r["bought_strike"], "sold_price": r["sold_price"],
                    "bought_price": r["bought_price"], "price_source": r["price_source"],
                    "credit_after_charges": r["credit_after_charges"], "lot": r["lot"],
                    "capital_after": round(need if ok else capital(held), 2),
                    "decision": "taken" if ok else "skipped",
-                   "reason": "" if ok else f"capital: would need Rs {need:,.0f} of Rs {CAPITAL:,.0f}"}
+                   "reason": reason}
             live.append_row(book(places), FIELDS, row)
             out.append(row)
             if ok:
@@ -116,17 +126,87 @@ def take(places, saved: list, now: datetime) -> list:
     return out
 
 
-def explain(rows: list, places, today: date) -> str:
-    if not rows:
-        return "\nPAPER PORTFOLIO (round-W1 system): no system trade today."
-    out = ["", f"PAPER PORTFOLIO (round-W1 system, Rs {CAPITAL:,.0f}; paper only, no order):"]
-    for r in rows:
-        out.append(f"  {r['decision'].upper()}: trade {r['trade']} ({r['cards']}): sell {r['sold_strike']} / buy "
-                   f"{r['bought_strike']} {r['kind']}, expiry {r['expiry']}, credit Rs {float(r['credit_after_charges']):,.0f}"
-                   + (f". {r['reason']}" if r["reason"] else ""))
+def ticket(r: dict) -> list:
+    """The two orders a real trade would need, hedge first (the broker then blocks spread margin, not naked)."""
+    exp, lot, k = date.fromisoformat(r["expiry"]), int(r["lot"]), r["kind"]
+    name = f"NIFTY {exp:%d%b%y}".upper()
+    loss = abs(float(r["bought_strike"]) - float(r["sold_strike"])) * lot - float(r["credit_after_charges"])
+    return [f"    1. BUY  {lot} {name} {float(r['bought_strike']):g} {k} at the ask {float(r['bought_price']):.2f}"
+            "   (hedge first)",
+            f"    2. SELL {lot} {name} {float(r['sold_strike']):g} {k} at the bid {float(r['sold_price']):.2f}",
+            f"    Net credit after charges Rs {float(r['credit_after_charges']):,.2f}; held to expiry; most it can "
+            f"lose Rs {loss:,.0f}."]
+
+
+def latest_marks(places) -> dict:
+    marks = {}
+    for m in live.read_rows(mtm_file(places)):
+        marks[m["id"]] = float(m["unrealised"])
+    return marks
+
+
+def account(places, today: date) -> dict:
+    rows = settle(places)
+    realised = sum(r["result"] for r in rows if r["result"] is not None)
+    marks = latest_marks(places)
     held = open_rows(places, today)
-    out.append(f"  Open spreads: {len(held)}; capital in use Rs {capital(held):,.0f} of Rs {CAPITAL:,.0f}.")
+    unrealised = sum(marks[r["id"]] for r in held if r["id"] in marks)
+    used = capital(held)
+    return {"realised": realised, "unrealised": unrealised, "equity": CAPITAL + realised + unrealised,
+            "margin_used": used, "margin_free": CAPITAL + realised - used, "open": len(held),
+            "unmarked": sum(r["id"] not in marks for r in held)}
+
+
+def account_line(places, today: date) -> str:
+    a = account(places, today)
+    note = f" ({a['unmarked']} open spread(s) not yet marked)" if a["unmarked"] else ""
+    return (f"  ACCOUNT (paper): capital Rs {CAPITAL:,.0f}; realised Rs {a['realised']:+,.0f}; unrealised "
+            f"Rs {a['unrealised']:+,.0f}{note}; equity Rs {a['equity']:,.0f}; margin used Rs {a['margin_used']:,.0f}, "
+            f"free Rs {a['margin_free']:,.0f}; open spreads {a['open']}.")
+
+
+def explain(rows: list, places, today: date) -> str:
+    out = ["", f"PAPER PORTFOLIO (round-W1 system, Rs {CAPITAL:,.0f}; paper only, no order is sent):"]
+    if not rows:
+        out.append("  No system trade today.")
+    for r in rows:
+        head = "ORDER TICKET (paper)" if r["decision"] == "taken" else "SKIPPED"
+        out.append(f"  {head}: trade {r['trade']} ({r['cards']})" + (f": {r['reason']}" if r["reason"] else ""))
+        if r["decision"] == "taken":
+            out += ticket(r)
+    out.append(account_line(places, today))
     return "\n".join(out)
+
+
+def mark(places, quotes: dict, now: datetime) -> list:
+    """Marks every open spread at what closing it would really cost now: buy back the sold leg at the ask, sell the
+    bought leg at the bid, plus charges. quotes: {(side, strike, expiry date): quote or None}."""
+    out = []
+    for r in open_rows(places, now.date()):
+        exp, side = date.fromisoformat(r["expiry"]), r["kind"]
+        sold_q = quotes.get((side, float(r["sold_strike"]), exp))
+        bought_q = quotes.get((side, float(r["bought_strike"]), exp))
+        if not sold_q or not bought_q or sold_q.get("ask") is None or bought_q.get("bid") is None:
+            continue
+        lot = int(r["lot"])
+        cost = ((sold_q["ask"] - bought_q["bid"]) * lot + sc.order_charges(sold_q["ask"], "buy", lot)
+                + sc.order_charges(bought_q["bid"], "sell", lot))
+        row = {"day": now.date().isoformat(), "time": now.strftime("%H:%M"), "id": r["id"],
+               "sold_ask": sold_q["ask"], "bought_bid": bought_q["bid"], "cost_to_close": round(cost, 2),
+               "unrealised": round(float(r["credit_after_charges"]) - cost, 2)}
+        live.append_row(mtm_file(places), MTM_FIELDS, row)
+        out.append(row)
+    return out
+
+
+def open_legs(places, today: date) -> list:
+    """(side, strike, act, "", expiry) of every open spread, for quoting at the close."""
+    out = []
+    for r in open_rows(places, today):
+        exp = date.fromisoformat(r["expiry"])
+        out += [(r["kind"], float(r["sold_strike"]), "sell", "", exp),
+                (r["kind"], float(r["bought_strike"]), "buy", "", exp)]
+    return out
 
 
 def settle(places) -> list:
@@ -156,14 +236,21 @@ def page_section(places) -> str:
     for r in done:
         months[r["expiry"][:7]] = months.get(r["expiry"][:7], 0.0) + r["result"]
     net = sum(r["result"] for r in done)
-    out.append(f"- Taken {len(taken)}, skipped for capital {len(rows) - len(taken)}, settled {len(done)}, won "
-               f"{sum(r['result'] > 0 for r in done)}; net Rs {net:,.0f}.")
+    out.append(f"- Taken {len(taken)}, skipped {len(rows) - len(taken)} (capital or no live price), settled "
+               f"{len(done)}, won {sum(r['result'] > 0 for r in done)}; net Rs {net:,.0f}.")
+    out.append("-" + account_line(places, datetime.now(live.INDIA).date())[1:])
     for m, v in sorted(months.items()):
         out.append(f"- {m}: Rs {v:,.0f} = {v / CAPITAL:+.2%} of the capital (tested: about +6% a month, worst -17%).")
+    marks = latest_marks(places)
     out += ["", "| Day | Trade | Situations | Sold | Bought | Prices | Credit | Expiry | Decision | Result Rs |",
             "|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
-        res = "-" if r["decision"] != "taken" else ("open" if r["result"] is None else f"{r['result']:,.0f}")
+        if r["decision"] != "taken":
+            res = "-"
+        elif r["result"] is not None:
+            res = f"{r['result']:,.0f}"
+        else:
+            res = f"open (marked {marks[r['id']]:+,.0f})" if r["id"] in marks else "open"
         out.append(f"| {r['day']} {r['time']} | {r['trade']} | {r['cards']} | {r['sold_strike']} @ {r['sold_price']} | "
                    f"{r['bought_strike']} @ {r['bought_price']} | {r['price_source']} | "
                    f"{float(r['credit_after_charges']):,.0f} | {r['expiry']} | {r['decision']} | {res} |")

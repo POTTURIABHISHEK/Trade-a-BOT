@@ -83,7 +83,7 @@ def record(places: live.Places, nifty: float, now: datetime) -> dict:
     bars = [b for b in live.history(places) if b["day"] < day.isoformat()]
     if not bars:
         raise live.Refused("No earlier prices saved.")
-    missing = live.weekdays_between(date.fromisoformat(bars[-1]["day"]), day)
+    missing = live.weekdays_between(date.fromisoformat(bars[-1]["day"]), day, live.holidays(places))
     if missing:
         raise live.Refused(f"Prices end on {bars[-1]['day']}. Type the missing days first (option 1): "
                            f"{', '.join(map(str, missing))}.")
