@@ -12,6 +12,28 @@ baseline below lists by file date (not by line) what is new on 2 Dec 2026 and wh
 - Research tools write a plan in `docs/CLIMATE_TEST_PLAN.md` BEFORE the run, and a result doc after.
 - Never committed: `data/` (Kotak data is for personal use only), `.env` (dashboard password), any key.
 
+## 2 Dec 2026: ready to deploy for paper trading
+
+- A restarted or second window never takes a trade twice: if today's 15:05 decision is saved, it is not repeated.
+  A window started after 15:15 takes no trade that day (the system was tested deciding at 15:05); the close is still
+  marked and the prices saved. Only one Live Paper Day window can run at a time (a lock Windows frees on close).
+- Every message of the day is written to `data/live_day_check/logs/live_paper_day_<day>.log`; an unexpected error
+  is logged with its details instead of closing the window.
+- New `tools/paper_preflight.py` ("Paper Trading Preflight.bat"; also run by "Live Paper Day.bat" first, which
+  does not start on a STOP): Python and libraries, the 23 cards, holiday list, days to type, price estimate ready,
+  disk, PC sleep, no second window, paper code committed, paper account, and with --tests the paper tests.
+- "Install Morning Start.bat" / "Remove Morning Start.bat": optional Windows task opening the day at 09:20 Mon-Fri.
+- `docs/PAPER_TRADING_RUNBOOK.md`: setup, the day hour by hour, what to do when something goes wrong.
+- `pyproject.toml`: `[paper]` extra (pandas, numpy) for the live day.
+- Tests: `tests/unit/test_paper_deploy.py`.
+- Docker check before pushing: `Dockerfile`, `.dockerignore`, `docker/container_check.py`, "Docker Check.bat".
+  A clean Linux box builds and tests the screens, then runs every Python test, the paper preflight (data/ mounted
+  READ-ONLY) and a dashboard server check (start, screens, wrong / right password, a logged-in request), and says
+  why a step failed. The key, `.env` and `data/` are never copied into the image.
+- Found by it and fixed: without `data/options_end_of_day/index_options_daily.csv` (a new PC) the option price
+  estimate crashed the live day at 15:05. It now uses the saved ratios, or plain VIX pricing; an estimate is only
+  shown, never traded.
+
 ## 2 Dec 2026: dashboard test fixes; opening range breakout re-approved as orb-in-2
 
 - Owner re-approved the opening range breakout rules as `orb-in-2` (same rules with the flat Rs 10 brokerage confirmed

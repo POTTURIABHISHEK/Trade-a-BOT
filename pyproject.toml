@@ -11,6 +11,8 @@ test = ["pytest==9.1.1"]
 # Research and IPO tools (tools/, backtesting/, research_*/, ipo_analysis/). Pinned to the versions the 811 tests
 # passed with on 2 Dec 2026. pandas 2.3.3 is older than numpy 2.5 (it warns that a future numpy will fail): upgrade
 # pandas and numpy TOGETHER, then run the full test suite before using the new versions.
+# The live paper day (tools/live_paper_day.py) needs pandas and numpy for the option price estimate.
+paper = ["pandas==2.3.3", "numpy==2.5.3"]
 research = ["pandas==2.3.3", "numpy==2.5.3", "pypdf==6.21.2", "reportlab==5.1.0"]
 
 [tool.pytest.ini_options]

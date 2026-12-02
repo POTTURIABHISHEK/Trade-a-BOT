@@ -29,6 +29,7 @@ import io
 import json
 import sys
 import time
+import traceback
 from datetime import date, datetime, time as dtime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import quote as urlquote
@@ -51,6 +52,7 @@ INDEX, VIX = "nse_cm|Nifty 50", "nse_cm|INDIA VIX"
 MIDCAP, BANK = "nse_cm|Nifty Midcap 100", "nse_cm|Nifty Bank"     # names not yet checked live: a failed quote = fact unknown
 IT = "nse_cm|Nifty IT"                                                 # not yet checked live either
 SITUATION_AT, CLOSE_AT, SAVE_AT = dtime(15, 5), dtime(15, 31), dtime(15, 46)
+SITUATION_LATEST = dtime(15, 15)       # the tested system decides at 15:05; a window started later takes no trade
 QUOTE_FIELDS = ("time", "what", "symbol", "ltp", "bid", "ask", "bid_quantity", "ask_quantity", "spread", "problem")
 PAUSE = 1.2
 
@@ -381,6 +383,51 @@ def log_leg_quotes(k: Kotak, legs: list, contracts: dict, what: str) -> dict:
     return got
 
 
+def decided_today(places, today: date) -> bool:
+    """True when today's 15:05 decision is already saved (an earlier window, or option 8 by hand): a second window
+    must not save the entries or take the trades again."""
+    d = today.isoformat()
+    return (any(r["day"] == d for r in live.read_rows(pp.book(places)))
+            or any(r["day"] == d and r["time"] >= f"{SITUATION_AT:%H:%M}"
+                   for r in live.read_rows(sc.setups_file(places))))
+
+
+def log_file(places, today: date) -> Path:
+    return places.calls.parent / "logs" / f"live_paper_day_{today.isoformat()}.log"
+
+
+def logged(places, today: date, say=print):
+    """say() that also writes each message, with the time, to the day's log (the key is never passed to say)."""
+    path = log_file(places, today)
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    def note(text) -> None:
+        say(text)
+        with open(path, "a", encoding="utf-8") as handle:
+            handle.write(f"[{datetime.now(live.INDIA):%Y-%m-%d %H:%M:%S}] {text}\n")
+    return note
+
+
+def one_window(places):
+    """Holds a lock for as long as this window runs; a second Live Paper Day window is refused. Windows frees the
+    lock by itself when the window closes, even after a crash."""
+    path = places.calls.parent / "live_paper_day.lock"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle = open(path, "a+")
+    try:
+        if sys.platform == "win32":
+            import msvcrt
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        handle.close()
+        raise SourceError("another Live Paper Day window is already running: use that one (close this window)")
+    return handle
+
+
 def sleep_until(target: datetime, clock, sleep) -> None:
     while clock() < target:
         sleep(min(30.0, max(0.5, (target - clock()).total_seconds())))
@@ -447,10 +494,18 @@ def run_day(key, places, *, send=kotak.send_over_https, nse_send=kotak.send_over
     call = call_row["result"] if call_row else "none"
     result = {"call": call_row["result"] if call_row else None, "saved": [], "watch": [], "portfolio": []}
     sleep_until(datetime.combine(today, SITUATION_AT, live.INDIA), clock, sleep)   # every day: move situations too
-    n, v = k.quote("situation NIFTY", INDEX), k.quote("situation VIX", VIX)
-    if n is None or v is None:
-        say("No NIFTY or VIX price at 15:05: use option 8 by hand.")
+    n = v = None
+    if decided_today(places, today):
+        say("Today's 15:05 situation check is already saved (an earlier window): not repeated, so no trade is "
+            "taken twice.")
+    elif clock() > datetime.combine(today, SITUATION_LATEST, live.INDIA):
+        say(f"Started after {SITUATION_LATEST:%H:%M}: the tested system decides at 15:05, so no situation check and "
+            "no trade today. The close and today's prices are still saved.")
     else:
+        n, v = k.quote("situation NIFTY", INDEX), k.quote("situation VIX", VIX)
+        if n is None or v is None:
+            say("No NIFTY or VIX price at 15:05: use option 8 by hand.")
+    if n is not None and v is not None:
         legs = wanted_legs(call, n["ltp"], nxt, second, third)
         got = log_leg_quotes(k, legs, contracts, "situation")
         typed = {}
@@ -511,6 +566,8 @@ LIVE PAPER DAY (read-only: no order can be sent; the tool has no order code)
 It reads NIFTY, India VIX and NIFTY option quotes from Kotak with your consumer key, and NSE's public files.
 You reported that Kotak allows the data for PERSONAL USE ONLY. Do not share or sell it.
 Keep this window open until about 15:47 (today's prices are saved at 15:46). Closing it stops the day; nothing is lost that was already saved.
+If it closes by mistake, start it again: saved trades are never taken twice. Every message is also written to
+data/live_day_check/logs/live_paper_day_<day>.log.
 """
 
 
@@ -521,22 +578,34 @@ def main(argv=None):
     if not options.run:
         print(NOTE + "\nAdd --run (or use \"Live Paper Day.bat\") to start.")
         return 0
+    places = live.Places()
+    say = logged(places, datetime.now(live.INDIA).date())
+    lock = None
     try:
         if not shared.can_type_hidden():
             raise SourceError("run this yourself in your own window, so the key stays hidden")
+        lock = one_window(places)
         print(NOTE)
         if input("STEP 1: type the word yes and press Enter (NOT your key): ").strip().lower() != "yes":
             print("Stopped. Nothing was connected.")
             return 0
         key = kotak.ConsumerKey(getpass.getpass("STEP 2: paste your Kotak consumer key (hidden), then press Enter: "))
-        run_day(key, live.Places(), ask=input)
+        say("Live Paper Day started.")
+        run_day(key, places, say=say, ask=input)
         return 0
     except (SourceError, live.Refused) as error:
-        print(f"STOPPED: {error}")
+        say(f"STOPPED: {error}")
         return 1
     except KeyboardInterrupt:
-        print("Stopped by you.")
+        say("Stopped by you.")
         return 0
+    except Exception:                                    # unexpected: written to the log, the window stays readable
+        say("UNEXPECTED ERROR (written to the day's log). Start the window again: saved trades are not taken "
+            "twice.\n" + traceback.format_exc())
+        return 2
+    finally:
+        if lock is not None:
+            lock.close()
 
 
 if __name__ == "__main__":

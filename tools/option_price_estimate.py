@@ -29,7 +29,15 @@ SAVED_RATIOS = ROOT / "data" / "options_end_of_day" / "estimate_ratios.json"
 
 def _saved(kind: str, learn) -> dict:
     """The learned ratios, saved once: learning reads the whole option file (about 2 minutes each for puts and calls),
-    far too slow for the live 15:05 check. Learned again only when the option file, the buckets or the rate change."""
+    far too slow for the live 15:05 check. Learned again only when the option file, the buckets or the rate change.
+    Without the option file (a new PC, data/ not copied): the saved ratios, else none (plain VIX pricing). An
+    estimate is only shown, never traded (tools/paper_portfolio.py takes live bid / ask only), so the day goes on."""
+    if not OPTIONS.exists():
+        try:
+            saved = json.loads(SAVED_RATIOS.read_text(encoding="utf-8"))[kind]["ratios"]
+            return {int(b): float(r) for b, r in saved.items()}
+        except (OSError, ValueError, KeyError):
+            return {}
     st = OPTIONS.stat()
     key = f"{kind}|{st.st_size}|{int(st.st_mtime)}|{BUCKETS}|{RATE}|2022-2024"
     try:

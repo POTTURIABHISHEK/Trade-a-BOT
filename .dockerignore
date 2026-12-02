@@ -1,0 +1,18 @@
+# Never in the image: keys, the dashboard password, Kotak data (personal use only)
+.env
+.env.*
+*.key
+*.pem
+data/
+runtime/
+
+# Rebuilt inside the image
+.git/
+frontend/node_modules/
+frontend/dist/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+*.egg-info/
+.venv/
+*.log
