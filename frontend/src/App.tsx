@@ -96,12 +96,14 @@ function Screens({ api, moving, toggleMotion, onLoggedOut }: ScreensProps) {
   const [status, setStatus] = useState<SystemStatus | null>(null);
   const [asked, setAsked] = useState(false);
   const [logoutProblem, setLogoutProblem] = useState(false);
+  const [outdated, setOutdated] = useState(false);
 
   const refresh = useCallback(async () => {
-    const answer = await api.status();
+    const [answer, old] = await Promise.all([api.status(), api.isOutdated()]);
     if (answer === "logged_out") onLoggedOut();
     else {
       setStatus(answer);
+      setOutdated(old);
       setAsked(true);
     }
   }, [api, onLoggedOut]);
@@ -191,11 +193,17 @@ function Screens({ api, moving, toggleMotion, onLoggedOut }: ScreensProps) {
             <div className="sample-banner" role="note">
               <Icon name="alert" size={16} />
               <span>
-                <strong>SAMPLE DATA: made up trades and figures.</strong> Not advice. Only the Stop switch, System and
-                the Long term facts are real.
+                <strong>SAMPLE DATA: made up trades and figures.</strong> Not advice. Only the Stop switch, System, the
+                strategy tests on History, Long term facts and New IPO ratings are real.
               </span>
             </div>
             {logoutProblem && <p className="alert-strip">NOT logged out: the tool did not answer.</p>}
+            {outdated && (
+              <p className="alert-strip" role="alert">
+                OLD VERSION RUNNING: the tool was changed after it started. Close its black window and start Open
+                Dashboard again, or some screens will fail.
+              </p>
+            )}
             {asked && status === null && (
               <p className="alert-strip">The tool is not answering: nothing real on these screens can be trusted.</p>
             )}
@@ -217,7 +225,7 @@ function Screens({ api, moving, toggleMotion, onLoggedOut }: ScreensProps) {
             )}
             {page === "trades" && <OpenTradesPage trades={data.openTrades} />}
             {page === "safety" && <SafetyPage safety={data.safety} source={source} />}
-            {page === "history" && <HistoryPage decisions={data.history} tests={data.tests} />}
+            {page === "history" && <HistoryPage decisions={data.history} status={status} />}
             {page === "system" && <SystemPage status={status} />}
             {page === "agents" && <AgentsPage moving={moving} />}
             {page === "longterm" && <LongTermPage api={api} onLoggedOut={onLoggedOut} />}

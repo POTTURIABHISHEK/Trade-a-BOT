@@ -24,6 +24,12 @@ const RATING_TONE = {
   Average: "warn",
   Worst: "bad",
 } as const;
+const HOW_TO = [
+  "Double-click Save IPO Pages in the project folder. It opens ipoindex.in and the folder data\ipo\inbox.",
+  "In Chrome, press Ctrl+S, choose Webpage, HTML Only, and save into that folder: the home page, then each IPO's own page (Details).",
+  "Press Refresh below. Open and coming IPOs appear with their score; an IPO without its own page saved stays Not rated.",
+  "ipoindex.in's terms forbid automatic collection without their written permission, so the tool reads pages you save. Once they agree, set ipoindex_auto_fetch in config/ipo_sources.toml.",
+];
 const SCALE = [
   "Excellent: 80 or more. APPLY",
   "Very Good: 70 to 79. APPLY",
@@ -31,6 +37,12 @@ const SCALE = [
   "Average: 45 to 59. AVOID",
   "Worst: under 45. AVOID",
 ];
+
+/** An IPO without a rating is avoided because its data is missing, not because it is weak: say so. */
+function DecisionBadge({ ipo }: { ipo: IpoScore }) {
+  if (!ipo.rating && ipo.decision !== "APPLY") return <Badge kind="warn">AVOID until scored</Badge>;
+  return <Badge kind={ipo.decision === "APPLY" ? "good" : "bad"}>{ipo.decision}</Badge>;
+}
 
 function RatingBadges({ ipo }: { ipo: IpoScore }) {
   return (
@@ -40,9 +52,7 @@ function RatingBadges({ ipo }: { ipo: IpoScore }) {
       ) : (
         <Badge kind="plain">Not rated</Badge>
       )}{" "}
-      <Badge kind={ipo.decision === "APPLY" ? "good" : "bad"}>
-        {ipo.decision}
-      </Badge>{" "}
+      <DecisionBadge ipo={ipo} />{" "}
       <Badge kind="plain">{ipo.state}</Badge>
     </p>
   );
@@ -111,9 +121,7 @@ function SummaryTable({ ipos }: { ipos: IpoScore[] }) {
                 )}
               </td>
               <td>
-                <Badge kind={ipo.decision === "APPLY" ? "good" : "bad"}>
-                  {ipo.decision}
-                </Badge>
+                <DecisionBadge ipo={ipo} />
               </td>
             </tr>
           ))}
@@ -328,7 +336,7 @@ export function IpoPage({
           <Badge kind="plain">No suggestions</Badge>
         </p>
         <p className="note">
-          Each IPO is rated on 100 points in 10 groups, then red flags: a
+          Quick: rated on the points the saved page allows (at least 30), scaled to 100. Each IPO is rated on 100 points in 10 groups, then red flags: a
           critical flag makes it Worst, and each major flag lowers it one step.
           Good and above is APPLY; Average and Worst is AVOID. The limits have
           not been tested on past IPOs, and nothing here predicts allotment or
@@ -338,6 +346,10 @@ export function IpoPage({
           <summary>The rating scale</summary>
           <Reasons items={SCALE} />
         </details>
+        <details>
+          <summary>How to bring in today's IPOs</summary>
+          <Reasons items={HOW_TO} />
+        </details>
         <p>
           <button
             type="button"
@@ -345,7 +357,7 @@ export function IpoPage({
             onClick={() => void refresh()}
             disabled={running}
           >
-            {running ? "Refreshing..." : "Refresh live IPOs (ChatGPT)"}
+            {running ? "Refreshing..." : "Refresh (read saved pages)"}
           </button>
         </p>
         {list?.kind === "ok" && (

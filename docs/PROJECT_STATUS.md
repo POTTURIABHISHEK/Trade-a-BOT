@@ -244,6 +244,9 @@ Where this section differs from the older 29 November sections below, this secti
 | Kotak delivery charges (1 Dec) | **Confirmed by owner**: brokerage 0 on delivery (Rs 10/order intraday & F&O), STT 0.1% both sides, stamp 0.015% buy, NSE 0.00307% + SEBI Rs 10/crore, GST 18%. DP charge per sale not confirmed: Rs 25 kept as a cautious figure | `config/swing_test.toml` |
 | Swing Round 1 (1 Dec) | **Run once on real, split-adjusted prices: FAILED.** 0 of 6 versions met the target on 2017-2021; best average month +0.72% (1B), largest falls Rs 10,500-42,300; 2022-2024 not run, as the plan says | `SHORT_TERM_RESULT.md` |
 | Bullish-day intraday test (1 Dec) | **FAILED.** 0 of 145 versions met marks 1-4 on 2022-2023; best +0.9% a month; luck check found a 'winner' in 6 of 200 random day lists. Day labels rebuilt afterwards with filled VIX: the listed bullish days did not change (122 listed in 2022-23, of which 120 were test days) | `BULLISH_DAYS_RESULT.md`, `DAY_TYPES_2022_2024.md` |
+| Intraday brokerage (2 Dec) | **Flat Rs 10 per order** (owner: Kotak intraday and F&O), replacing "lower of Rs 10 and 0.05%" in `config/orb_test.toml`. Orders under Rs 20,000 were charged too little before (up to ~Rs 10 per trade). Earlier intraday results (all fails) used the old rule. The ORB plan's approval fingerprint no longer matches: **owner must re-approve** before it runs again | `backtesting/trading_costs.py` |
+| Dividends and split check (2 Dec) | Dividends now read (`load_dividends`): 11,094 stock-days 2016-2024; 17 of 17 large dividends match the price fall. Split check also compares the close: **559 of 565 match**; DVL 2021-08-05 'Bonus 1:2' left out after a hand check (price never moved; `data/corporate_actions/not_applied.toml`). Round 1 (swing) left dividends out, as its plan said; not rerun | `CORPORATE_ACTIONS_CHECK.md` |
+| NIFTY / VIX 2016 (2 Dec) | 221 days of 2016 added to both files from NSE (owner's browser); agreement NIFTY 168 days 0.000%, VIX 686 days max 0.047%. Volatility now known from 10 Jan 2017 | `INDEX_GAP_FILL.md`, `MARKET_CONDITION_HISTORY.md` |
 | Day-nature checklist (1 Dec) | Owner's 15 groups plus 5 added (weekend carry-over, share events, data health, rule changes, named global items) and a five-step double check. **Proposed; not built; no factor proven** | `DAY_NATURE_CHECKLIST.md` |
 | Factor test 1 (1 Dec) | Owner said "approve day checks". Rules written **before results** for weekend gap, share strength and daily range (find 2017-2021, check 2022-2024). **Waits for approval; not run.** Step 0 (NIFTY open check against the NIFTYBEES fund) **failed**: differs on 47.4% of days. A later comparison with large shares suggests the fund is the poor reference; NSE index files are needed | `FACTOR_TEST_PLAN.md` |
 | Day segments 2017-2024 (1 Dec) | 1,975 days labelled by seven segments (plus expiry from 2022); 1,747 complete (VIX state needs a year of history). **No outcomes; nothing proven.** All seven joined: 745 mixes, none with 100 days | `DAY_SEGMENTS.md` |
@@ -263,7 +266,7 @@ Where this section differs from the older 29 November sections below, this secti
 
 **No strategy is approved, so none may give a suggestion.** The results for 2025 and 2026 have not been used to judge any strategy.
 
-**Open for the owner:** run the F&O data check in market hours; confirm the Kotak brokerage that applies to your plan; ask Kotak for the data-use answer in writing; decide weekly and monthly loss limits; replace the key that was posted in chat, if not already done.
+**Open for the owner:** run the F&O data check in market hours; confirm the Kotak F&O taxes and fees and the DP charge per sale (brokerage confirmed 1 Dec 2026); re-approve the intraday plan (charges changed); ask Kotak for the data-use answer in writing; decide weekly and monthly loss limits; replace the key that was posted in chat, if not already done.
 
 **Order of delivery (approved 28 Nov 2026):** trade **suggestions first**, which you place yourself; **automatic orders later**.
 
@@ -309,10 +312,10 @@ No per-stock price file passed every whole-history check. A file can still be us
 | Options data checks | Suitable options data |
 
 ## Stage 4: what the saved history showed
-With the strict rule (every NSE day must be present), volatility is unknown on 83% of past days and direction is blocked by missing or old data on 25%. **On the newest saved day both are blocked.** For direction the reason is a missing 8 Nov 2026 session (a Sunday); for VIX the first reported missing day is 1 Jan 2026.
+**Updated 2 Dec 2026:** NIFTY and VIX are complete for every NSE weekday from 1 Jan 2016 (gaps filled 1 Dec, 2016 added 2 Dec, `INDEX_GAP_FILL.md`). Volatility is unknown only on 2016 to 9 Jan 2017 (the first year of history it needs); direction is never blocked by data. The newest saved day (27 Nov 2026) is bullish, normal volatility. Before 1 Dec, volatility was unknown on 83% of days and direction blocked on 25%.
 Without checking gaps (comparison only), direction was unclear on 40% of days, and its label changed 474 times in 2,480 days.
 
-**Decision needed:** (a) get complete NIFTY and VIX daily data and keep the strict rule (recommended), or (b) define which missing sessions may be ignored, and test that choice.
+**Decided 1 Dec 2026:** option (a), complete data and the strict rule; weekend special sessions are not required.
 
 ## Strategy research (29 Nov 2026)
 See `STRATEGY_CANDIDATES.md`. No source found shows that any listed intraday rule makes money on NSE stocks after costs. The best lead is the opening range breakout with a volume filter. **The saved 15-minute data is too coarse to test its tight stop**, so finer data is needed first.
@@ -349,7 +352,7 @@ The added data-handling rules were also approved on 29 Nov 2026.
 ## Decision path and stage 6 core (built 29 Nov 2026, made-up data only)
 Built: rule cards, matching, confidence gate, trade size with charges, money limits, suggestions with a decision record, exit rules and some warnings, pretend broker, order handling and broker comparison. The market reading now follows the approved design: only events, stress, halt and an early (pre-open) view block every rule; other unknown facts block only the rules that need them.
 
-**It still gives no real suggestion.** Blocking it: no approved rule; confidence numbers not decided; the limit per stock is not set; confirmed charges are not recorded; no live data; nothing gathers stock facts (price, price step, sector, liquidity) or the day's money figures.
+**It still gives no real suggestion.** Blocking it: no approved rule; confidence numbers not decided; the limit per stock is not set; charges are confirmed (1 Dec 2026) but not yet passed to the live sizing code; no live data; nothing gathers stock facts (price, price step, sector, liquidity) or the day's money figures.
 
 **Not built in stage 6:** trailing stops and strategy warning signs; flickering, sudden-move and big-player warnings; the retry after a missed entry; the check that charges are not too large for the expected gain; futures or options sizing. The pretend order handling does not itself repeat the money-limit check before sending; add that before any automatic phase. Stage 6 is done only when the owner agrees.
 
@@ -358,7 +361,7 @@ Built: rule cards, matching, confidence gate, trade size with charges, money lim
 2. Send the Kotak questions (`STAGE_1_FINDINGS.md`, section 4c) before the full download.
 3. Then `Download Kotak History.bat` (about 6 hours, can be stopped and run again). Files are saved unchanged, so the time-shift decision does not affect the download.
 4. Replace the consumer key that was posted in chat, if not already done.
-5. Confirm the charges with a current Kotak charge sheet.
+5. Charges: brokerage and equity taxes confirmed 1 Dec 2026. Still open: F&O taxes and fees, and the DP charge per sale.
 6. Write your other strategy ideas when ready.
 7. Review the proposed numbers in `config/data_checks.toml` and `config/market_conditions.toml`.
 

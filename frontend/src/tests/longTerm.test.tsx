@@ -101,6 +101,7 @@ const COMPANY: LongTermCompany = {
 function api(changes: Partial<DashboardApi> = {}): DashboardApi {
   return {
     isLoggedIn: async () => true,
+    isOutdated: async () => false,
     logIn: async () => ({ done: true, message: "" }),
     logOut: async () => true,
     status: async () => null,

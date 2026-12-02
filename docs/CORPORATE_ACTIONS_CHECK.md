@@ -34,13 +34,14 @@ A difference can be a big real move that day, a ratio NSE worded unusually, or a
 
 ## Dividends
 
-- Read: 11096 stock-days with a dividend (2016-2024). Two lines for the same stock and day are not added together; the larger is kept.
-- Unreadable (no amount in NSE's wording; left out, a dividend is small): 19
+- Read: 11094 stock-days with a dividend (2016-2024). Two lines for the same stock and day are not added together; the larger is kept.
+- Unreadable (no amount in NSE's wording; left out, a dividend is small): 21
   - MENONBE 31-Jul-2017: Interim Dividend
   - SRF 16-Aug-2017: Interim Dividend
   - STAN 08-Mar-2018: Dividend
   - STAN 09-Aug-2018: Interim Dividend
   - COLPAL 05-Apr-2019: Interim Dividend
+  - GENESYS 18-Sep-2019: Annual General Meeting/Dividend - Rs.0125 Per Share
   - STAN 07-Mar-2019: Dividend
   - STAN 08-Aug-2019: Interim Dividend
   - STAN 05-Mar-2020: Dividend
@@ -51,6 +52,7 @@ A difference can be a big real move that day, a ratio NSE worded unusually, or a
   - VEDL 09-Mar-2022: Interim Dividend
   - VIPIND 08-Mar-2022: Interim Dividend
   - PLASTIBLEN 23-Jun-2023: Annual General Meeting/Dividend - Rs  Per Share
+  - TORNTPOWER 22-Feb-2023: Interim Dividend - Rs 09 Per Share / Special Dividend - Rs 13 Per Share
   - TRIVENI 01-Sep-2023: Annual General Meeting/Dividend - Rs  Per Share
   - PRIMESECU 20-Jun-2024: Annual General Meeting /Dividend - 1 Rs Per Share
   - SIYSIL 15-Jul-2024: Annual General Meeting/Dividend - Rs  Per Sh/
@@ -65,7 +67,6 @@ The price should fall by about the dividend at the open.
 | ASTERDM | 2024-04-23 | 118 | 513.35 | 397 | Rs 116.35 |
 | BANCOINDIA | 2020-03-18 | 20 | 101.45 | 79.45 | Rs 22.00 |
 | BPCL | 2021-09-16 | 58 | 489.95 | 437.5 | Rs 52.45 |
-| GENESYS | 2019-09-18 | 125 | 81.95 | 81.35 | Rs 0.60 |
 | HINDZINC | 2016-04-06 | 24 | 186.75 | 163 | Rs 23.75 |
 | IDFC | 2023-02-13 | 11 | 90.8 | 79.3 | Rs 11.50 |
 | INGERRAND | 2018-05-24 | 202 | 874.65 | 632.05 | Rs 242.60 |

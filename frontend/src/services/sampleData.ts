@@ -68,16 +68,6 @@ const history: Snapshot["history"] = [
   { at: AS_OF, result: "suggested", summary: "SAMPLE-A buy, made-up rule" },
 ];
 
-// This is true today, so the sample does not invent a test result.
-const tests: Snapshot["tests"] = [
-  {
-    strategy: "Opening range breakout",
-    version: "orb-in-1",
-    state: "not_run",
-    note: "No result when these screens were made. This line is not updated automatically.",
-  },
-];
-
 export function sampleSnapshot(scenario: Scenario): Snapshot {
   const base: Snapshot = {
     source: "sample",
@@ -94,7 +84,6 @@ export function sampleSnapshot(scenario: Scenario): Snapshot {
       limits: limits({ loss: "Rs 0 lost", open: "1", trades: "1", losing: "0" }),
     },
     history,
-    tests,
   };
   if (scenario === "noTrade") {
     return {

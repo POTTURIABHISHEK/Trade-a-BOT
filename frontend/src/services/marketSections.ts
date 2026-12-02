@@ -83,12 +83,12 @@ export const MARKET_SECTIONS = {
   },
   ipo: {
     title: "New IPOs",
-    covers: "Main-board issues first; SME issues later",
+    covers: "Main-board and SME issues, the one closing soonest first",
     state: "Research only",
     today: [
-      "A separate tool on this PC (IPO Analysis) reads a prospectus. You confirm the figures. It ends in APPLY or DENY.",
-      "A 100-point scorecard (50 points in 10 groups, plus red flags) gives each IPO a rating: Excellent, Very Good, Good, Average or Worst. Good and above is APPLY; Average and Worst is AVOID.",
-      "The scores are entered by hand. The grade limits have not been tested on past IPOs.",
+      "A separate tool on this PC (IPO Analysis) reads a prospectus. You confirm the figures. It ends in APPLY or AVOID.",
+      "A 100-point scorecard (100 points in 10 groups, plus red flags) gives each IPO a rating: Excellent, Very Good, Good, Average or Worst. Good and above is APPLY; Average and Worst is AVOID.",
+      "Code rules score what the saved ipoindex pages show; your own scorecard always wins. The grade limits have not been tested on past IPOs.",
     ],
     willShow: [
       "Open and coming issues: dates, price band, lot and money needed",
@@ -99,7 +99,7 @@ export const MARKET_SECTIONS = {
     stillNeeded: [
       "IPO data from a source we are allowed to use",
       "A first run on a real prospectus",
-      "A test on past IPOs, including those that fell, before APPLY or DENY can be relied on",
+      "A test on past IPOs, including those that fell, before APPLY or AVOID can be relied on",
     ],
   },
 } as const satisfies Record<string, MarketSection>;

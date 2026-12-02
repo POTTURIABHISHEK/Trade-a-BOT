@@ -19,6 +19,16 @@ export function minutesBetween(from: string, to: string): number | null {
   return Number.isFinite(minutes) ? Math.max(0, minutes) : null;
 }
 
+/** 4056 minutes reads as "2 days 19 hours ago": nobody can read a big number of minutes at a glance. */
+export function timeSince(minutes: number | null): string {
+  if (minutes === null) return "NOT KNOWN";
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ${minutes % 60} min ago`;
+  const days = Math.floor(hours / 24);
+  return `${days} day${days === 1 ? "" : "s"} ${hours % 24} hour${hours % 24 === 1 ? "" : "s"} ago`;
+}
+
 const TEST = {
   not_run: { kind: "warn", text: "Not tested yet" },
   failed: { kind: "bad", text: "Failed the first period" },
@@ -40,6 +50,7 @@ export function SystemPage({ status }: { status: SystemStatus | null }) {
   const quiet = download ? minutesBetween(download.lastSavedAt, status.checkedAt) : null;
   const waiting = download && !download.complete;
   const stale = waiting && (quiet === null || quiet >= QUIET_MINUTES);
+  const currentVersion = status.strategyTests?.find((t) => t.current)?.version;
   return (
     <>
       <h1>System</h1>
@@ -66,7 +77,7 @@ export function SystemPage({ status }: { status: SystemStatus | null }) {
             <dl className="fields">
               <Field label="Pieces saved" value={`${download.saved} of ${download.needed} (${percent}%)`} />
               <Field label="Last piece saved" value={indiaTime(download.lastSavedAt)} />
-              <Field label="Minutes since then" value={quiet ?? "NOT KNOWN"} />
+              <Field label="Time since then" value={timeSince(quiet)} />
               <Field label="Stocks not found at Kotak" value={download.stocksNotFound} />
             </dl>
             {stale && (
@@ -79,6 +90,7 @@ export function SystemPage({ status }: { status: SystemStatus | null }) {
         )}
       </Card>
       <Card title="Strategy test: opening range breakout">
+        {currentVersion && <p className="note">Current rules: {currentVersion}. All versions are on History.</p>}
         {status.strategyTest ? (
           <Badge kind={TEST[status.strategyTest].kind}>{TEST[status.strategyTest].text}</Badge>
         ) : (

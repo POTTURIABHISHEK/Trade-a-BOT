@@ -10,9 +10,11 @@ RUN          : python -I tools/open_dashboard.py        add --no-browser to only
                (build the screens first: npm run build, in the frontend folder)
 """
 import argparse
+import json
 import subprocess
 import sys
 import threading
+import urllib.request
 import webbrowser
 from pathlib import Path
 
@@ -24,11 +26,11 @@ from abhi_trader.dashboard.login import Logins, read_password   # noqa: E402
 from abhi_trader.dashboard.web_app import Dashboard          # noqa: E402
 
 PORT = 8890            # the old tool's dashboard uses 8877
-LIVE_IPOS = ROOT / "ipo_analysis" / "live_ipos.py"
+REFRESH_IPOS = ROOT / "ipo_analysis" / "refresh_ipos.py"     # reads saved ipoindex pages; no AI key needed
 
 
 class IpoRefresher:
-    """Runs ipo_analysis/live_ipos.py in its own process, one at a time. Its progress goes to
+    """Runs ipo_analysis/refresh_ipos.py in its own process, one at a time. Its progress goes to
     data/ipo/refresh_state.json, which the New IPOs screen reads."""
 
     def __init__(self):
@@ -38,9 +40,22 @@ class IpoRefresher:
         with self.lock:
             if self.process is not None and self.process.poll() is None:
                 return False, "A refresh is already running."
-            self.process = subprocess.Popen([sys.executable, "-I", str(LIVE_IPOS), *extra], cwd=ROOT,
+            self.process = subprocess.Popen([sys.executable, "-I", str(REFRESH_IPOS), *extra], cwd=ROOT,
                                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            return True, "Refresh started. ChatGPT takes a few minutes; this screen updates by itself."
+            return True, "Refresh started: reading the saved pages. This screen updates by itself."
+
+
+def already_running(port: int) -> str:
+    """What to tell the owner when the port is taken: an up-to-date dashboard, an old one, or something else."""
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/session", timeout=3) as reply:
+            answer = json.loads(reply.read())
+    except (OSError, ValueError):
+        return f"Port {port} is used by another program. Close it, then start the dashboard again."
+    if not isinstance(answer, dict) or answer.get("outdated") is not False:
+        return (f"An OLD copy of the dashboard is still running on port {port}: the code changed after it started.\n"
+                "Close its black window, then start the dashboard again.")
+    return f"The dashboard is already running: open http://127.0.0.1:{port}/ (its black window is open)."
 
 
 def main() -> int:
@@ -59,11 +74,11 @@ def main() -> int:
                            long_term=ROOT / "data" / "long_term", ipo=ROOT / "data" / "ipo",
                            ipo_refresh=(refresher := IpoRefresher()))
     except OSError:
-        print(f"Port {PORT} is already in use. Is the dashboard already open in another window?")
+        print(already_running(PORT))
         return 1
     address = f"http://127.0.0.1:{PORT}/"
     print(f"ABHI AI Trader is running at {address}  (this PC only)\nClose this window to stop it.", flush=True)
-    refresher("--if-stale")            # fetch live IPOs in the background when the saved list is old
+    refresher()                        # read any newly saved IPO pages in the background
     if not options.no_browser:
         webbrowser.open(address)
     try:

@@ -45,7 +45,7 @@ export interface IpoScore {
   total: number;
   assessed: number;
   bestTotal: number;
-  state: "Final" | "Provisional" | "Not rated";
+  state: "Final" | "Provisional" | "Quick" | "Not rated";
   rating: IpoRating | null;
   decision: "APPLY" | "AVOID";
   reason: string;
@@ -59,7 +59,10 @@ export interface IpoScore {
   unknownRedFlags: string[];
   pros: string[];
   cons: string[];
-  scoredBy: string; // "Owner (with Claude)", "ChatGPT draft (model)" or "Not scored yet"
+  scoredBy: string; // "Owner (with Claude)", "ChatGPT draft (model)", "Code rules (...)" or "Not scored yet"
+  pageStrengths: string[];
+  pageRisks: string[];
+  cardSubscription: string;
   inLiveList: boolean;
   subscription: string;
   liveSources: string[];

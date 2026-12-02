@@ -8,7 +8,8 @@ BUILD STAGE  : 8 (Controller, dashboard, reports)
 STATUS       : BUILT (stage 8, screens only). DECORATION ONLY: it is a formula, not market data.
 
 It draws at most about 30 pictures a second, stands still when movement is off, and rests when the window is
-hidden. If the device cannot draw 3D, the plain dark background stays.
+hidden. If the device cannot draw 3D quickly (no graphics card help), the plain dark background stays; if pictures
+come out slowly, movement stops by itself. It starts only after the screen's words are shown.
 */
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
@@ -18,6 +19,8 @@ const ROWS = 64;
 const WIDTH = 60;
 const DEPTH = 36;
 const FRAME_MILLISECONDS = 32;
+const SLOW_FRAME_MILLISECONDS = 40; // one picture taking longer than this is slow
+const SLOW_FRAMES_ALLOWED = 5; // after this many slow pictures, movement stops by itself
 
 const VERTEX = `
   uniform float time;
@@ -61,7 +64,13 @@ export default function Backdrop({ moving }: { moving: boolean }) {
     if (!box) return;
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" });
+      // failIfMajorPerformanceCaveat: no 3D at all when the PC would draw it slowly in software (that froze a tab)
+      renderer = new THREE.WebGLRenderer({
+        antialias: false,
+        alpha: true,
+        powerPreference: "low-power",
+        failIfMajorPerformanceCaveat: true,
+      });
     } catch {
       return; // the plain background stays
     }
@@ -111,11 +120,15 @@ export default function Backdrop({ moving }: { moving: boolean }) {
 
     let lean = 0;
     let wanted = 0;
+    let slowFrames = 0;
+    let tooSlow = false; // set for good once drawing is slow: the background then stands still
     const draw = () => {
+      const start = performance.now();
       lean += (wanted - lean) * 0.04;
       camera.position.set(lean * 2.2, 7.5, 21);
       camera.lookAt(0, -1.5, -2);
       renderer.render(scene, camera);
+      if (performance.now() - start > SLOW_FRAME_MILLISECONDS && ++slowFrames >= SLOW_FRAMES_ALLOWED) tooSlow = true;
     };
 
     let frame = 0;
@@ -127,10 +140,11 @@ export default function Backdrop({ moving }: { moving: boolean }) {
       before = now;
       time.value += Math.max(0, Math.min(passed, 100)) / 1000;
       draw();
+      if (tooSlow) cancelAnimationFrame(frame);
     };
     live.current.restart = () => {
       cancelAnimationFrame(frame);
-      if (live.current.moving) {
+      if (live.current.moving && !tooSlow) {
         before = performance.now();
         frame = requestAnimationFrame(tick);
       } else draw();
@@ -149,10 +163,19 @@ export default function Backdrop({ moving }: { moving: boolean }) {
     };
     window.addEventListener("resize", resize);
     window.addEventListener("pointermove", follow);
-    resize();
-    live.current.restart();
+    // start after the words and warnings are on screen, never before
+    const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 300));
+    const cancelIdle = window.cancelIdleCallback ?? window.clearTimeout;
+    const starting = idle(
+      () => {
+        resize();
+        live.current.restart();
+      },
+      { timeout: 1500 },
+    );
 
     return () => {
+      cancelIdle(starting);
       cancelAnimationFrame(frame);
       live.current.restart = () => {};
       window.removeEventListener("resize", resize);

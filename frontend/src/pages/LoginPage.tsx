@@ -24,6 +24,11 @@ export function LoginPage({ api, moving, onLoggedIn }: { api: DashboardApi; movi
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (password === "") {
+      // not sent to Python, so it is not counted as a wrong try
+      setProblem((old) => ({ text: "Type your password first.", count: (old?.count ?? 0) + 1 }));
+      return;
+    }
     setBusy(true);
     const result = await api.logIn(password);
     setBusy(false);
@@ -75,7 +80,7 @@ export function LoginPage({ api, moving, onLoggedIn }: { api: DashboardApi; movi
             <input type="checkbox" checked={shown} onChange={(e) => setShown(e.target.checked)} />
             Show password
           </label>
-          <button type="submit" className="primary" disabled={busy || password === ""}>
+          <button type="submit" className="primary" disabled={busy}>
             {busy ? "Checking..." : "Log in"}
           </button>
           {problem && (

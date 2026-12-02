@@ -40,6 +40,7 @@ const REAL: SystemStatus = {
   stopReason: null,
   download: { saved: 50, needed: 100, complete: false, stocksNotFound: 3, lastSavedAt: "2026-12-01T10:00:00+05:30" },
   strategyTest: "not_run",
+  strategyTests: [],
   checkedAt: "2026-12-01T10:01:00+05:30",
 };
 
@@ -47,6 +48,7 @@ const REAL: SystemStatus = {
 function fakeApi(changes: Partial<DashboardApi> = {}): DashboardApi {
   return {
     isLoggedIn: async () => true,
+    isOutdated: async () => false,
     logIn: async () => ({ done: true, message: "Logged in." }),
     logOut: async () => true,
     status: async () => REAL,
@@ -206,6 +208,21 @@ test("a wrong password stays on login with the reason; the right one opens the s
   await screen.findByRole("navigation");
 });
 
+test("an empty password gets a hint and is not sent, so it is not a wrong try", async () => {
+  const sent: string[] = [];
+  render(
+    <App
+      api={fakeApi({
+        isLoggedIn: async () => false,
+        logIn: async (word) => (sent.push(word), { done: false, message: "Wrong password." }),
+      })}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Log in" }));
+  expect((await screen.findByRole("alert")).textContent).toBe("Type your password first.");
+  expect(sent).toEqual([]);
+});
+
 test("an ended login and Log out both return to login", async () => {
   render(<App api={fakeApi({ status: async () => "logged_out" })} />);
   await screen.findByRole("button", { name: "Log in" });
@@ -286,7 +303,26 @@ test("History does not invent a test result", async () => {
   go("history");
   await screen.findByRole("heading", { level: 1, name: "History" });
   expect(text()).toContain("Not tested yet");
-  expect(text()).not.toContain("Passed the test");
+  expect(text()).not.toContain("Passed the");
+});
+
+test("History shows the real result of every version, the same as System", async () => {
+  const tests: SystemStatus["strategyTests"] = [
+    { version: "orb-in-1", state: "failed", trades: 1889, profit: -99209.46, finishedAt: "2026-11-30T00:02:07+05:30", current: false },
+    { version: "orb-in-2", state: "not_run", trades: null, profit: null, finishedAt: null, current: true },
+  ];
+  render(<App api={fakeApi({ status: async () => ({ ...REAL, strategyTest: "not_run", strategyTests: tests }) })} />);
+  await screen.findByRole("navigation");
+  go("history");
+  await screen.findByText(/orb-in-1/);
+  expect(text()).toContain("Failed the first period");
+  expect(text()).toContain("-Rs 99,209");
+  expect(text()).toMatch(/orb-in-2\) - current rules.*Not tested yet/);
+});
+
+test("an old running tool is named, not shown as fine", async () => {
+  render(<App api={fakeApi({ isOutdated: async () => true })} />);
+  expect(await screen.findByText(/OLD VERSION RUNNING/)).toBeTruthy();
 });
 
 test("a sample limit that is full is shown as blocking", () => {

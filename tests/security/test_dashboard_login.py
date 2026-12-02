@@ -2,6 +2,7 @@
 temporary folder and a temporary Stop switch: the real ones are not touched."""
 import http.client
 import json
+import os
 import threading
 from pathlib import Path
 
@@ -144,6 +145,47 @@ def test_unknown_state_is_never_shown_as_fine(tmp_path):
     (tmp_path / "data" / "test_results").mkdir(parents=True)
     (tmp_path / "data" / "test_results" / "orb_record.jsonl").write_text("{broken", encoding="utf-8")
     assert controls.strategy_test() is None
+
+
+def _record(root: Path, *entries):
+    (root / "data" / "test_results").mkdir(parents=True, exist_ok=True)
+    (root / "data" / "test_results" / "orb_record.jsonl").write_text(
+        "".join(json.dumps(e) + "\n" for e in entries), encoding="utf-8")
+
+
+def _rules(root: Path, version: str):
+    (root / "config").mkdir(exist_ok=True)
+    (root / "config" / "orb_test.toml").write_text(f'version = "{version}"\n', encoding="utf-8")
+
+
+def test_every_version_tried_is_shown_and_the_current_one_decides(tmp_path):
+    controls = Controls(tmp_path, tmp_path / "runtime")
+    first = {"period": "first", "version": "v1", "time": "2026-11-30T00:02:07+05:30"}
+    _record(tmp_path, {**first, "event": "started"},
+            {**first, "event": "finished", "passed": False, "trades": 1889, "profit": -99209.46},
+            {"period": "final", "version": "v1", "event": "started", "time": "x"})
+    assert controls.strategy_test() == "failed"           # no rules file: the newest version tried
+    _rules(tmp_path, "v2")
+    tests = controls.strategy_tests()
+    assert [(t["version"], t["state"], t["current"]) for t in tests] == [("v1", "failed", False),
+                                                                         ("v2", "not_run", True)]
+    assert tests[0]["trades"] == 1889 and tests[0]["profit"] == -99209.46
+    assert controls.strategy_test() == "not_run"          # a new version is not judged by the old result
+    assert controls.status()["strategyTests"] == tests
+
+
+def test_a_damaged_test_record_is_not_known(tmp_path):
+    _record(tmp_path, {"period": "first"})                  # no version and no event
+    controls = Controls(tmp_path, tmp_path / "runtime")
+    assert controls.strategy_tests() is None and controls.strategy_test() is None
+
+
+def test_the_screens_learn_when_the_running_tool_is_old(site):
+    server, root, _ = site
+    assert json.loads(ask(server, "GET", "/api/session")[1])["outdated"] is False
+    later = server.started_with + 10
+    os.utime(root / "screens" / "index.html", (later, later))
+    assert json.loads(ask(server, "GET", "/api/session")[1])["outdated"] is True
 
 
 def test_the_real_password_is_in_no_other_project_file():

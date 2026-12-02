@@ -50,7 +50,8 @@ export default function AgentScene({ chosen, moving, onChoose }: Props) {
     if (!box) return;
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      // no slow software 3D: it can freeze the tab, so the page's fallback shows instead
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, failIfMajorPerformanceCaveat: true });
     } catch {
       setFailed(true);
       return;

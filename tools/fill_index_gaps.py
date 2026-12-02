@@ -10,6 +10,7 @@ BUILD STAGE  : 3 (Sources and data quality)
 STATUS       : BUILT (1 Dec 2026), tested with made-up NSE files only; not yet run on real NSE downloads.
 RUN          : python -I tools/fill_index_gaps.py            (check only, changes nothing)
                python -I tools/fill_index_gaps.py --apply    (fills the gaps)
+               add --extend-back to also add days before the first saved day (2 Dec 2026: 2016 history)
 
 Put the downloaded files in data/daily_prices/index_gap_fill/NIFTY/ and .../INDIA_VIX/ (any number of .csv files).
 Safety:
@@ -109,10 +110,11 @@ def read_saved(path: Path) -> tuple:
     return header, rows, closes
 
 
-def plan_fill(saved_closes: dict, downloaded: dict, required_days: list) -> dict:
+def plan_fill(saved_closes: dict, downloaded: dict, required_days: list, extend_back: bool = False) -> dict:
     """
     {'add': {day: candle}, 'still_missing': [days], 'shared': n, 'largest_difference': percent}.
-    Raises FillError when the download does not agree with the saved file.
+    Raises FillError when the download does not agree with the saved file. With extend_back, required days before
+    the first saved day are added too (the NSE calendar says which days those are), so the file starts earlier.
     """
     shared = sorted(set(saved_closes) & set(downloaded))
     if len(shared) < MIN_SHARED_DAYS:
@@ -124,6 +126,8 @@ def plan_fill(saved_closes: dict, downloaded: dict, required_days: list) -> dict
         raise FillError(f"closes disagree by {differences[worst]:.2f}% on {worst} (saved {saved_closes[worst]}, "
                         f"download {downloaded[worst][3]}): wrong file or wrong index?")
     first, last = min(saved_closes), max(saved_closes)
+    if extend_back and downloaded:
+        first = max(min(downloaded), required_days[0]) if required_days else first
     missing = [d for d in required_days if first <= d <= last and d not in saved_closes]
     return {"add": {d: downloaded[d] for d in missing if d in downloaded},
             "still_missing": [d for d in missing if d not in downloaded],
@@ -137,7 +141,8 @@ def written_lines(header: str, rows: dict, add: dict) -> str:
     return "\n".join([header] + [out[d] for d in sorted(out)]) + "\n"
 
 
-def fill_one(name: str, required_days: list, *, index_folder=INDEX_FOLDER, downloads=DOWNLOADS, apply=False) -> dict:
+def fill_one(name: str, required_days: list, *, index_folder=INDEX_FOLDER, downloads=DOWNLOADS, apply=False,
+             extend_back=False) -> dict:
     target = index_folder / f"{name}.csv"
     header, rows, closes = read_saved(target)
     sources, downloaded, skipped = [], {}, []
@@ -154,7 +159,7 @@ def fill_one(name: str, required_days: list, *, index_folder=INDEX_FOLDER, downl
         missing = [d for d in required_days if min(closes) <= d <= max(closes) and d not in closes]
         return {"name": name, "add": {}, "still_missing": missing, "shared": 0, "largest_difference": None,
                 "sources": sources, "skipped": skipped, "written": False}
-    plan = plan_fill(closes, downloaded, required_days)
+    plan = plan_fill(closes, downloaded, required_days, extend_back)
     plan.update(name=name, sources=sources, skipped=skipped, written=False)
     if apply and plan["add"]:
         originals = index_folder / "originals"
@@ -170,7 +175,7 @@ def record_page(results: list, applied: bool) -> str:
     out = ["# Index gap fill", "",
            f"Made by `tools/fill_index_gaps.py` on {datetime.now():%Y-%m-%d %H:%M}. "
            + ("Gaps were **filled**." if applied else "**Check only: nothing was changed.**"), "",
-           "Source: CSV files downloaded in the owner's browser (Claude in Chrome, owner approved, 1 Dec 2026) from NSE's Historical Index Data / Historical VIX pages. "
+           "Source: CSV files downloaded in the owner's browser (Claude in Chrome, owner approved, 1 and 2 Dec 2026) from NSE's Historical Index Data / Historical VIX pages. "
            "Only missing weekday NSE days were added; existing rows were not changed. Weekend special sessions "
            "are not required (owner decision, 1 Dec 2026). Volume of added rows is 0 (index volume is not used).", ""]
     for r in results:
@@ -189,12 +194,14 @@ def record_page(results: list, applied: bool) -> str:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[3])
     parser.add_argument("--apply", action="store_true", help="write the filled files (default: check only)")
+    parser.add_argument("--extend-back", action="store_true",
+                        help="also add NSE days before the first saved day (back to the first NSE daily file)")
     args = parser.parse_args(argv)
     required = index_trading_days(NSE_FOLDER)
     results = []
     for name in NAMES:
         try:
-            results.append(fill_one(name, required, apply=args.apply))
+            results.append(fill_one(name, required, apply=args.apply, extend_back=args.extend_back))
         except FillError as error:
             print(f"{name}: NOT FILLED. {error}")
             return 1

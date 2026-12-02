@@ -11,6 +11,7 @@ STATUS       : PARTLY BUILT (stage 8): Stop, resume, download progress and strat
 Anything that cannot be read is reported as unknown (None), never as fine.
 """
 import json
+import tomllib
 from datetime import datetime
 from pathlib import Path
 
@@ -55,23 +56,56 @@ class Controls:
         except (OSError, ValueError, KeyError, TypeError):
             return None
 
-    def strategy_test(self) -> str | None:
-        """'not_run', 'passed' or 'failed' for the first period."""
+    def current_version(self) -> str | None:
+        """The rules version in config/orb_test.toml, or None when it cannot be read."""
+        try:
+            version = tomllib.loads((self.root / "config" / "orb_test.toml").read_text(encoding="utf-8"))["version"]
+        except (OSError, UnicodeError, tomllib.TOMLDecodeError, KeyError):
+            return None
+        return version if isinstance(version, str) and version else None
+
+    def strategy_tests(self) -> list | None:
+        """First-period result of every rules version tried, oldest first, then the current version if it has
+        not been tried. None when the record cannot be read."""
         try:
             lines = (self.root / "data" / "test_results" / "orb_record.jsonl").read_text(encoding="utf-8")
         except FileNotFoundError:
-            return "not_run"
+            lines = ""
         except (OSError, UnicodeError):
             return None
+        current = self.current_version()
+        found: dict[str, dict] = {}
         try:
-            entries = [json.loads(line) for line in lines.splitlines() if line.strip()]
-            done = [e for e in entries if e["event"] == "finished" and e["period"] == "first"]
-            if not done:
-                return "not_run"
-            return "passed" if done[-1]["passed"] is True else "failed"
-        except (ValueError, KeyError, TypeError):
+            for line in lines.splitlines():
+                if not line.strip():
+                    continue
+                entry = json.loads(line)
+                if entry["period"] != "first":
+                    continue
+                row = found.setdefault(entry["version"], {"version": entry["version"], "state": "not_run",
+                                                          "trades": None, "profit": None, "finishedAt": None})
+                if entry["event"] == "finished":
+                    row.update(state="passed" if entry["passed"] is True else "failed", trades=entry.get("trades"),
+                               profit=entry.get("profit"), finishedAt=entry["time"])
+        except (ValueError, KeyError, TypeError, AttributeError):
             return None
+        if current and current not in found:
+            found[current] = {"version": current, "state": "not_run", "trades": None, "profit": None,
+                              "finishedAt": None}
+        return [{**row, "current": row["version"] == current} for row in found.values()]
+
+    def strategy_test(self) -> str | None:
+        """'not_run', 'passed' or 'failed' for the first period of the current rules version (the newest tried
+        version when the rules file cannot be read)."""
+        tests = self.strategy_tests()
+        if tests is None:
+            return None
+        if not tests:
+            return "not_run"
+        chosen = [t for t in tests if t["current"]] or tests[-1:]
+        return chosen[0]["state"]
 
     def status(self) -> dict:
         return {**self.stop_state(), "download": self.download(), "strategyTest": self.strategy_test(),
+                "strategyTests": self.strategy_tests(),
                 "checkedAt": self.clock.now().isoformat(timespec="seconds")}

@@ -116,3 +116,22 @@ and APPLY or AVOID. Claude is for building the tool; **ChatGPT (OpenAI API) is t
   the OpenAI account too.
 - Sources: ChatGPT is asked to prefer NSE, BSE, SEBI and the RHP. The tool itself does not collect from those sites.
   The facts can still be wrong: check the sources before applying. The tool never applies.
+
+## 8. Live IPOs from saved ipoindex pages, scored by code (owner's decision, 2 Dec 2026)
+No OpenAI key could be bought, so section 7 is on hold (its code stays). The owner chose ipoindex.in as the source.
+**ipoindex's terms of use forbid automated scraping without their written permission**, so:
+- The owner saves the pages in Chrome (Ctrl+S, "Webpage, HTML Only") into `data/ipo/inbox`: the home page (all open
+  and coming IPOs) and each IPO's own page. **Save IPO Pages.bat** opens both. Refresh on the New IPOs screen (or
+  opening the dashboard) reads them: `ipo_analysis/ipoindex_pages.py` reads, `auto_score.py` scores,
+  `refresh_ipos.py` runs it all. Pages older than `keep_pages_days` and listed IPOs are left out.
+- Automatic fetching is built but OFF. It runs only when `config/ipo_sources.toml` has `ipoindex_auto_fetch = true`
+  AND records where the written permission is kept. It reads only ipoindex.in, slowly.
+- **Code-rule scores (proposals, not tested on past IPOs):** about 40 of the 100 points can come from a saved page:
+  growth, margins, latest part-year, ROE, ROCE, debt, P/E level (no peers), PEG, P/B, OFS share, use of money,
+  customer concentration, subscription (only from the closing day: QIBs bid last), unofficial GMP, issue size.
+  The page's own risk list raises flags for negative cash flows and heavy working capital.
+- **Quick rating:** when fewer than 85 points are scored and the missing points could change the decision, but at
+  least 30 are scored, the rating uses the share of scored points earned (as if out of 100), with the same red flags
+  and fundamentals gate. It is shown as **Quick**. Under 30 points: **Not rated**, which counts as AVOID.
+- The owner's `scorecard.toml` always wins; code-rule scores only fill the metrics it leaves empty (marked
+  "[from saved page]"). The site's figures are not checked against the prospectus.

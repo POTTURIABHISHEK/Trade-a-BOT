@@ -115,6 +115,7 @@ RED_FLAGS = {
 RATINGS = ("Worst", "Average", "Good", "Very Good", "Excellent")    # lowest first
 APPLY_RATINGS = ("Excellent", "Very Good", "Good")
 NEEDED_COVERAGE = 85          # points that must be scored before the rating is final
+QUICK_MINIMUM = 30            # below 85 scored points, a quick rating needs at least this many (section 8 of the plan)
 PILLAR_GATE = 0.5             # Financial performance + Profitability below half caps the rating at Average
 
 
@@ -176,6 +177,10 @@ def rate(card: dict) -> dict:
         most = sum(g["most"] for g in gs)
         return (sum(g["earned"] for g in gs) + extra) / most
 
+    def share_scored(gs):
+        scored = sum(g["assessed"] for g in gs)
+        return sum(g["earned"] for g in gs) / scored if scored else None
+
     worst_total, best_total = earned, earned + missing
     best_fund = share(fund, sum(g["most"] - g["assessed"] for g in fund))
     worst_rating = final_rating(worst_total, flags, share(fund))
@@ -188,6 +193,11 @@ def rate(card: dict) -> dict:
         state, rating, decision = "Provisional", worst_rating, "AVOID"   # even full marks on the gaps cannot lift it
     elif worst_rating in APPLY_RATINGS:
         state, rating, decision = "Provisional", worst_rating, "APPLY"   # even zero on the gaps keeps it at Good
+    elif assessed >= QUICK_MINIMUM:
+        # quick rating: the share of the scored points earned, as if out of 100, with the same flags and gate
+        state = "Quick"
+        rating = final_rating(100 * earned / assessed, flags, share_scored(fund))
+        decision = "APPLY" if rating in APPLY_RATINGS else "AVOID"
     else:
         state, rating, decision = "Not rated", None, "AVOID"
 
@@ -206,6 +216,8 @@ def rate(card: dict) -> dict:
         "Final": f"{assessed} of 100 points scored",
         "Provisional": f"only {assessed} of 100 points scored, but the {missing} missing points cannot change the "
                        f"decision (range {worst_rating} to {best_rating})",
+        "Quick": f"quick rating: {earned:g} of the {assessed} points that could be scored "
+                 f"({100 * earned / max(assessed, 1):.0f}%); the other {missing} points need the prospectus",
         "Not rated": f"only {assessed} of 100 points scored; the missing {missing} points could make it anything "
                      f"from {worst_rating} to {best_rating}. Fill them before deciding",
     }[state]
@@ -226,6 +238,9 @@ def rate(card: dict) -> dict:
         "groups": list(groups.values()), "metrics": metrics,
         "redFlags": [{"key": f, "level": RED_FLAGS[f][0], "text": RED_FLAGS[f][1]} for f in flags],
         "unknownRedFlags": unknown_flags, "pros": pros, "cons": cons,
+        "pageStrengths": [str(x)[:300] for x in card.get("page_strengths", []) if isinstance(x, str)][:10],
+        "pageRisks": [str(x)[:300] for x in card.get("page_risks", []) if isinstance(x, str)][:10],
+        "cardSubscription": str(card.get("subscription", ""))[:300],
     }
 
 
@@ -258,6 +273,20 @@ LIVE_FIELDS = ("company", "board", "status", "open_date", "close_date", "listing
                "issue_size_crore")
 
 
+def merge_auto(card: dict, auto: dict) -> tuple:
+    """The owner's (or ChatGPT's) card keeps every score it has; code-rule scores fill only the gaps. Red flags
+    found by the code are added. The page's strengths, risks and subscription are added for reading."""
+    scores = dict(card.get("scores", {})) if isinstance(card.get("scores"), dict) else {}
+    filled = 0
+    for key, entry in (auto.get("scores") or {}).items():
+        if key in METRICS and _score(scores.get(key), METRICS[key][2])[0] is None:
+            scores[key] = {**entry, "note": "[from saved page] " + str(entry.get("note", ""))}
+            filled += 1
+    flags = list(dict.fromkeys(list(card.get("red_flags", []) or []) + list(auto.get("red_flags", []) or [])))
+    extra = {k: auto[k] for k in ("page_strengths", "page_risks", "subscription") if auto.get(k)}
+    return {**card, **extra, "scores": scores, "red_flags": flags}, filled
+
+
 def load_all(base: Path = IPO_DATA) -> dict:
     """Every IPO in the live list, plus every folder with a card. The owner's scorecard.toml wins over a ChatGPT
     draft (ai_scorecard.json); the live list's dates and status win over both, being the newest."""
@@ -266,6 +295,7 @@ def load_all(base: Path = IPO_DATA) -> dict:
     live_ipos = {i["folder"]: i for i in live.get("ipos", []) if isinstance(i, dict) and i.get("folder")}
     folders = sorted({p.parent.name for p in base.glob("*/scorecard.toml")}
                      | {p.parent.name for p in base.glob("*/ai_scorecard.json")} | set(live_ipos))
+    # a code-rule card alone is shown only while its IPO is in the live list (old IPOs drop off by themselves)
     for name in folders:
         card, scored_by = None, ""
         own = base / name / "scorecard.toml"
@@ -279,6 +309,14 @@ def load_all(base: Path = IPO_DATA) -> dict:
             if isinstance(draft, dict):
                 card, scored_by = draft, str(draft.get("scored_by", "ChatGPT draft"))
         now_live = live_ipos.get(name)
+        auto = _read_json(base / name / "auto_scorecard.json") if now_live else None
+        if isinstance(auto, dict):
+            if card is None:
+                card, scored_by = auto, str(auto.get("scored_by", "Code rules"))
+            else:
+                card, filled = merge_auto(card, auto)
+                if filled:
+                    scored_by += f" + code rules for {filled} metric(s) from the saved page"
         if card is None:
             if own.exists() and not now_live:          # only a broken card: reported above, not shown
                 continue

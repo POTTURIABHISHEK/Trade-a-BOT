@@ -92,7 +92,10 @@ def dividend_rupees(purpose: str):
     stop = _NOT_DIVIDEND.search(part)
     part = part[:stop.start()] if stop else part
     amounts = _RUPEES.findall(part) or _PER_SHARE.findall(part)
-    return sum(float(a) for a in amounts) if amounts else None
+    # "Rs.0125" (GENESYS 2019, price did not move) is probably Rs 0.125: unclear, so not read rather than guessed
+    if not amounts or any(re.fullmatch(r"0\d+", a) for a in amounts):
+        return None
+    return sum(float(a) for a in amounts)
 
 
 def load_dividends(folder: Path) -> tuple:

@@ -59,7 +59,11 @@ def test_a_score_without_source_or_out_of_range_is_unassessed():
 def test_missing_points_give_a_range_and_never_a_guess():
     gaps = [k for k, (g, _l, _m) in sc.METRICS.items() if g in ("Valuation", "Management and governance")]
     unsure = sc.rate(card(0.67, skip=gaps))           # scored part is middling; 25 points missing
-    assert unsure["state"] == "Not rated" and unsure["rating"] is None and unsure["decision"] == "AVOID"
+    pct = 100 * unsure["total"] / unsure["assessed"]  # undecided by the range, so a quick rating on the scored share
+    assert unsure["state"] == "Quick" and unsure["rating"] == sc.rating_of_total(pct)
+    assert unsure["decision"] == ("APPLY" if unsure["rating"] in sc.APPLY_RATINGS else "AVOID")
+    few = [k for k in sc.METRICS if k not in ("roe", "roce", "revenue_growth")]
+    assert sc.rate(card(0.67, skip=few))["state"] == "Not rated"       # under 30 points: no quick rating
     hopeless = sc.rate(card(0, skip=gaps))
     assert (hopeless["state"], hopeless["decision"], hopeless["bestCaseRating"]) == ("Provisional", "AVOID", "Worst")
     strong = sc.rate(card(1, skip=gaps))

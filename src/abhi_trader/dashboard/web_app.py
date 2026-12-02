@@ -54,7 +54,20 @@ class Dashboard(ThreadingHTTPServer):
         self.screens, self.controls, self.logins = Path(screens).resolve(), controls, logins
         self.long_term = Path(long_term).resolve() if long_term else None     # made by long_term/build_long_term_facts.py
         self.ipo = Path(ipo).resolve() if ipo else None                       # made by ipo_analysis/ipo_scorecard.py
-        self.ipo_refresh = ipo_refresh         # starts ipo_analysis/live_ipos.py: () -> (started, message)
+        self.ipo_refresh = ipo_refresh         # starts ipo_analysis/refresh_ipos.py: () -> (started, message)
+        self.started_with = self.code_stamp()
+
+    def code_stamp(self) -> float:
+        """Newest change time of the running Python code and the built screens."""
+        files = [*Path(__file__).parent.glob("*.py"), self.screens / "index.html", *self.screens.glob("assets/*")]
+        return max((f.stat().st_mtime for f in files if f.is_file()), default=0.0)
+
+    def outdated(self) -> bool:
+        """True when the code or screens changed after this server started: it must be restarted."""
+        try:
+            return self.code_stamp() > self.started_with
+        except OSError:
+            return True
 
     def handle_error(self, request, client_address):
         if not isinstance(sys.exc_info()[1], ConnectionError):      # a browser that stopped waiting is normal
@@ -104,7 +117,8 @@ class Requests(BaseHTTPRequestHandler):
             return self._refuse(HTTPStatus.FORBIDDEN, "Refused.")
         path = self.path.split("?")[0]
         if path == "/api/session":
-            return self._reply({"loggedIn": self.server.logins.is_logged_in(self._session())})
+            return self._reply({"loggedIn": self.server.logins.is_logged_in(self._session()),
+                                "outdated": self.server.outdated()})
         if path == "/api/status":
             if not self.server.logins.is_logged_in(self._session()):
                 return self._refuse(HTTPStatus.UNAUTHORIZED, "Log in first.")

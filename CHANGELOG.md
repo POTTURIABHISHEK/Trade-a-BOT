@@ -12,6 +12,20 @@ baseline below lists by file date (not by line) what is new on 2 Dec 2026 and wh
 - Research tools write a plan in `docs/CLIMATE_TEST_PLAN.md` BEFORE the run, and a result doc after.
 - Never committed: `data/` (Kotak data is for personal use only), `.env` (dashboard password), any key.
 
+## 2 Dec 2026: dashboard test fixes; opening range breakout re-approved as orb-in-2
+
+- Owner re-approved the opening range breakout rules as `orb-in-2` (same rules with the flat Rs 10 brokerage confirmed
+  1 Dec). orb-in-1 stays in the test record: it failed the first period (1,889 trades, -Rs 99,209).
+- A dashboard left running after the code changed is now named: the screens show "OLD VERSION RUNNING", and Open
+  Dashboard says an old copy holds the port. (The 29 Nov copy was still running and answered the new screens wrongly.)
+- History shows the real first-period result of every rules version, from the test record, instead of a sample line
+  that said "Not tested yet" while System said "Failed". System names the current version.
+- The 3D background no longer draws in slow software mode (it froze a tab), starts after the words are shown, and
+  stops moving by itself when pictures come out slowly. Same rule for the 3D agents scene.
+- New IPOs: an unrated IPO shows "AVOID until scored" (missing data, not a weak IPO); subtitle and section notes match
+  what the screen does. System shows "2 days 20 hours ago" instead of minutes. An empty password gets a hint and is not
+  counted as a wrong try.
+
 ## 2 Dec 2026: every strategy traced against the backtest; holiday-aware trading days
 
 - All 23 spread cards checked rule by rule against the backtest situations (tools/situation_frequency.py): same

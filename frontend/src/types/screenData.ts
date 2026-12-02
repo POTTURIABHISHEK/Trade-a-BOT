@@ -73,11 +73,14 @@ export interface PastDecision {
   summary: string;
 }
 
+/** First-period result of one rules version of the opening range breakout test, from Python's record. */
 export interface TestResult {
-  strategy: string;
   version: string;
   state: "not_run" | "failed" | "passed";
-  note: string;
+  trades: number | null;
+  profit: number | null; // rupees, after costs
+  finishedAt: string | null;
+  current: boolean; // the version in config/orb_test.toml now
 }
 
 /** Mirrors Controls.status() in dashboard/controls.py. Everything here is REAL, for this PC. */
@@ -91,7 +94,8 @@ export interface SystemStatus {
     stocksNotFound: number;
     lastSavedAt: string;
   } | null; // null: cannot be read
-  strategyTest: "not_run" | "failed" | "passed" | null;
+  strategyTest: "not_run" | "failed" | "passed" | null; // the current rules version
+  strategyTests?: TestResult[] | null; // every version tried; null: cannot be read; missing: an old tool
   checkedAt: string;
 }
 
@@ -102,5 +106,4 @@ export interface Snapshot {
   openTrades: OpenTrade[]; // urgent ones first, in the order Python sends them
   safety: Safety;
   history: PastDecision[];
-  tests: TestResult[];
 }

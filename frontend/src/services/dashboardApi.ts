@@ -19,6 +19,7 @@ export interface RequestResult {
 
 export interface DashboardApi {
   isLoggedIn(): Promise<boolean | null>; // null: the tool cannot be reached
+  isOutdated(): Promise<boolean>; // true: the code or screens changed after the tool started, so restart it
   logIn(password: string): Promise<RequestResult>;
   logOut(): Promise<boolean>;
   status(): Promise<SystemStatus | "logged_out" | null>;
@@ -72,6 +73,11 @@ export const dashboardApi: DashboardApi = {
   async isLoggedIn() {
     const reply = await call("/api/session");
     return reply?.status === 200 ? reply.data["loggedIn"] === true : null;
+  },
+  async isOutdated() {
+    const reply = await call("/api/session");
+    // an old tool does not send "outdated" at all: that also means it must be restarted
+    return reply?.status === 200 && reply.data["outdated"] !== false;
   },
   async logIn(password) {
     const reply = await call("/api/login", { password });

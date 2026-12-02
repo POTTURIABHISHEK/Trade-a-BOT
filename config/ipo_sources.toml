@@ -1,0 +1,13 @@
+# IPO PAGE SOURCES  (owner's decision, 2 Dec 2026)
+# ipoindex.in's terms of use forbid automated scraping without their written permission. Until you have it, SAVE the
+# pages yourself (Chrome: Ctrl+S, "Webpage, HTML only") into data\ipo\inbox and press Refresh on the New IPOs screen.
+
+inbox_folder = "data/ipo/inbox"
+keep_pages_days = 10                     # saved pages older than this are ignored (their IPOs are over)
+
+# Turn this on ONLY after ipoindex (contact@ipoindex.in) has given you written permission, and write where that
+# permission is kept (for example "email from ipoindex, 5 Dec 2026"). Both are needed; otherwise nothing is fetched.
+ipoindex_auto_fetch = false
+ipoindex_permission = ""
+seconds_between_pages = 5                # be gentle with their site
+most_pages_per_refresh = 20

@@ -1,10 +1,12 @@
 # OPENING RANGE BREAKOUT TEST: rules, costs and pass marks, written before any result
-# APPROVED BY THE OWNER 29 Nov 2026 (with 9:15 rule A). Any change cancels the approval and makes a new version to count.
+# orb-in-1 APPROVED BY THE OWNER 29 Nov 2026 (with 9:15 rule A); it failed the first period on 30 Nov 2026.
+# orb-in-2 APPROVED BY THE OWNER 2 Dec 2026: the same rules with the flat Rs 10 brokerage confirmed on 1 Dec 2026.
+# Any change cancels the approval and makes a new version to count.
 # Read by backtesting/test_settings.py. "From the paper" = Zarattini, Barbon, Aziz (2024). "Ours" = added or changed for India.
 
-version = "orb-in-1"
-approved_by_owner = true               # approved in chat on 29 Nov 2026. Charges changed 1 Dec 2026 (flat Rs 10, owner said yes): the fingerprint below no longer matches, so the test needs approval again before it runs
-approved_fingerprint = "4181669a996ce157"     # of the approved rules: a changed rule no longer matches
+version = "orb-in-2"
+approved_by_owner = true               # approved in chat on 2 Dec 2026 as orb-in-2 (orb-in-1 approved 29 Nov 2026)
+approved_fingerprint = "fe7e9c21f633da25"     # of the approved rules: a changed rule no longer matches
 
 [stocks]
 universe_size = 200                    # ours: busiest NSE stocks by money traded, chosen using only earlier days

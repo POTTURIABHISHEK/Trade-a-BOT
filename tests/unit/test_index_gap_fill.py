@@ -100,3 +100,16 @@ def test_days_not_in_the_download_are_reported_as_still_missing(tmp_path):
 def test_nse_date_styles_are_read():
     for text in ("13-FEB-2019", "13-Feb-2019", "13 Feb 2019", "2019-02-13", "13-02-2019"):
         assert fill._day(text) == date(2019, 2, 13)
+
+
+def test_extend_back_adds_earlier_days_only_when_asked(tmp_path):
+    required = index_trading_days(nse_folder(tmp_path))
+    index, downloads = tmp_path / "index", tmp_path / "downloads"
+    saved_file(index, "INDIA_VIX", WEEKDAYS[5:], close=14.0)            # saved file starts on 8 Jan
+    nse_download(downloads, "INDIA_VIX", WEEKDAYS[1:], close=14.0)      # download starts on 2 Jan
+    normal = fill.fill_one("INDIA_VIX", required, index_folder=index, downloads=downloads)
+    assert normal["add"] == {} and normal["still_missing"] == []
+    back = fill.fill_one("INDIA_VIX", required, index_folder=index, downloads=downloads, apply=True, extend_back=True)
+    assert sorted(back["add"]) == WEEKDAYS[1:5] and back["still_missing"] == []   # Saturday not added
+    lines = (index / "INDIA_VIX.csv").read_text(encoding="utf-8").splitlines()
+    assert lines[1].startswith("2024-01-02,") and len(lines) == 1 + 9
