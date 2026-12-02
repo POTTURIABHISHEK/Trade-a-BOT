@@ -1,0 +1,26 @@
+# Private settings and keys - never commit
+.env
+.env.*
+*.key
+*.pem
+
+# Local data and run files (only the data catalogue is kept)
+data/*
+!data/DATA_CATALOG.md
+runtime/
+
+# Rebuilt automatically
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+.venv/
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# Logs and editor/system files
+*.log
+.vscode/
+Thumbs.db
+desktop.ini

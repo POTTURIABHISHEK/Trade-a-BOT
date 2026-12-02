@@ -1,0 +1,57 @@
+# OPENING RANGE BREAKOUT TEST: rules, costs and pass marks, written before any result
+# APPROVED BY THE OWNER 29 Nov 2026 (with 9:15 rule A). Any change cancels the approval and makes a new version to count.
+# Read by backtesting/test_settings.py. "From the paper" = Zarattini, Barbon, Aziz (2024). "Ours" = added or changed for India.
+
+version = "orb-in-1"
+approved_by_owner = true               # approved in chat on 29 Nov 2026. Charges changed 1 Dec 2026 (flat Rs 10, owner said yes): the fingerprint below no longer matches, so the test needs approval again before it runs
+approved_fingerprint = "4181669a996ce157"     # of the approved rules: a changed rule no longer matches
+
+[stocks]
+universe_size = 200                    # ours: busiest NSE stocks by money traded, chosen using only earlier days
+universe_lookback_days = 20
+minimum_price = 100.0                  # ours, in place of "over $5"
+minimum_daily_movement_percent = 1.0   # ours, in place of "ATR over $0.50"
+
+[signal]
+first_candle_rule = "widen_open"       # choice A: a 9:15 open outside high-low widens high or low (SAMPLE_DATA_REVIEW.md)
+opening_minutes = 5                    # from the paper
+volume_average_days = 14               # from the paper
+minimum_relative_volume = 1.0          # from the paper
+top_stocks = 20                        # from the paper
+stop_share_of_daily_movement = 0.10    # from the paper: 10% of the 14-day ATR
+maximum_entry_jump_in_stops = 0.5      # ours: skip if price jumps further than this past the entry level
+last_entry_before = "14:45"            # ours (approved trading time)
+close_from = "15:10"                   # ours (approved trading time); the paper holds to the end of the day
+
+[limits]
+capital_rupees = 60000
+risk_per_trade_rupees = 150            # ours: every test trade is "Medium"; no confidence rule exists yet
+maximum_rupees_per_stock = 30000       # ours
+maximum_open = 2
+maximum_new_trades_per_day = 3
+stop_new_trades_at_daily_loss_rupees = 900
+losing_trades_before_pause = 2         # no more Medium trades that day
+
+[charges]                              # CONFIRMED by the owner from Kotak's charges page, 1 Dec 2026
+brokerage_per_order_rupees = 10.0      # Kotak intraday: flat Rs 10 per order (was "lower of Rs 10 and 0.05%" until 1 Dec 2026)
+securities_tax_sell_percent = 0.025
+exchange_percent = 0.00307             # NSE, each side
+sebi_percent = 0.0001                  # each side
+stamp_buy_percent = 0.003
+gst_percent = 18.0                     # on brokerage, exchange and SEBI charges
+
+[slippage]                             # ASSUMPTIONS, not measured: how much worse than the shown price each fill is
+normal_percent_per_side = 0.05
+higher_percent_per_side = 0.10
+
+[periods]
+develop_first = "2022-01-01"
+develop_last = "2024-12-31"
+final_first = "2025-01-01"             # kept unopened until the first period passes
+final_last = "2026-11-27"
+
+[pass_marks]                           # ALL must be met
+minimum_trades_total = 200
+minimum_trades_final = 50
+drop_best_share_of_trades = 0.05       # still profitable without the best 5% of trades
+largest_fall_rupees = 6000

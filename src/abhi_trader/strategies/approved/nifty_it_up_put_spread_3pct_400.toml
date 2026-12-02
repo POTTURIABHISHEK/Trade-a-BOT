@@ -1,0 +1,61 @@
+# NIFTY bull put spread, 3% below with a 400-point wing, the nearest weekly expiry, when Nifty IT is up 1% or more today (at 15:05).
+# Does not use the in-day call.
+# Added 1 Dec 2026 from tools/situation_search6.py round 17 (docs/CLIMATE_TEST_PLAN.md, docs/CLIMATE_TEST_RESULT.md):
+# chosen on development 2017-2021 (estimated prices, sold premiums x 0.8, bought x 1.3), then clear ONCE on
+# 2022 - Nov 2026 with REAL prices, incl. profit in both 2022-24 and 2025-26. STATUS "tested": NOT approved.
+# Loss capped by design: no entry when the largest possible loss (400 x 65 - credit) is over Rs 31,500.
+# Luck check (reported only): 6% of random same-size day sets earned as much.
+# SAME TRADE as the other put spread 3% / 400 (nearest expiry) situations: when several fit on one day, it is ONE trade.
+# Changing anything below (except status and approval) changes the fingerprint, so an approval would be lost.
+
+name = "nifty_it_up_put_spread_3pct_400"
+version = "1"
+status = "tested"
+source = "tools/situation_search6.py --round17: IT up 1%+, put spread 3.0% below, 400 pt wing, next expiry"
+direction = "sell_put"
+rank = 15
+use_from = 15:00:00
+use_until = 15:25:00
+suggestion_lives_seconds = 600
+approved_by_owner = false
+approved_fingerprint = ""
+
+[[required]]
+fact = "market.it_move"                 # Nifty IT move today so far, %
+test = ">="
+value = 1.0
+
+[[required]]
+fact = "option.max_loss"               # loss capped by design
+test = "<="
+value = 31500.0
+
+[[block_if]]
+fact = "market.days_to_expiry"
+test = ">"
+value = 7
+
+[[block_if]]
+fact = "market.today_is_expiry"        # no entry on an expiry day (skipped in the tests)
+test = "=="
+value = true
+
+[plan]
+entry_price_fact = "index.nifty_price"
+stop_price_fact = "none: held to expiry, loss capped by the bought put"
+maximum_entry_distance_percent = 0.5
+exit_rule = "hold to the nearest weekly expiry; settles at NIFTY's closing value that day"
+
+[option]
+underlying = "NIFTY"
+strike_below_percent = 3.0
+protection_points = 400
+expiry = "nearest_weekly"
+hold = "to_expiry"
+lot_size = 65
+
+[evidence]
+similar_trades = 174                   # development 2017-2021, estimated (conservative): 97% won, Rs +120,524
+versions_tried = 120                   # round 17 grid, one choice per situation
+report = "docs/CLIMATE_TEST_RESULT.md" # 2022 - Nov 2026 once, REAL prices: 96 trades, 97.9% won, Rs +38,615 (2 pts +33,119), PF 4.23, worst -7,436
+real_price_clear = true

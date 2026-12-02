@@ -1,0 +1,69 @@
+# NIFTY bull put spread, 3% below with a 400-point wing, the weekly expiry AFTER the nearest one, on a RISE STREAK day (NIFTY up today after 2+ up closes in a row).
+# Does not use the in-day call.
+# Added 1 Dec 2026 from tools/situation_search6.py round 8 (docs/CLIMATE_TEST_PLAN.md, docs/CLIMATE_TEST_RESULT.md):
+# chosen on development 2017-2021 (estimated prices, sold premiums x 0.8, bought x 1.3), then clear ONCE on
+# 2022 - Nov 2026 with REAL prices, incl. profit in both 2022-24 and 2025-26. STATUS "tested": NOT approved.
+# Loss capped by design: no entry when the largest possible loss (400 x 65 - credit) is over Rs 31,500.
+# SAME TRADE as the other put-spread-3%/500 situations: when several fit on one day, it is ONE trade.
+# Changing anything below (except status and approval) changes the fingerprint, so an approval would be lost.
+
+# 2 Dec 2026 (owner: add the round-W1 system): wing changed from 500 to 400 points (docs/WORST_MONTH_STUDY.md,
+# round W1 fix F4: the 500-point wing made each loss about Rs 29-31k). The evidence below was measured with the
+# 500-point wing; the 400-point wing was tested only inside the portfolio (tools/worst_month_fix.py).
+
+name = "nifty_rise_streak_put_spread_3pct_400"
+version = "2"
+status = "tested"
+source = "tools/situation_search6.py --round8: rise streak, put spread 3.0% below, 500 pt wing, expiry after next"
+direction = "sell_put"
+rank = 5
+use_from = 15:00:00
+use_until = 15:25:00
+suggestion_lives_seconds = 600
+approved_by_owner = false
+approved_fingerprint = ""
+
+[[required]]
+fact = "market.move_percent"           # up today so far
+test = ">"
+value = 0.0
+
+[[required]]
+fact = "market.up_closes_before"       # up closes in a row before today
+test = ">="
+value = 2
+
+[[required]]
+fact = "option.max_loss"               # loss capped by design
+test = "<="
+value = 31500.0
+
+[[block_if]]
+fact = "market.days_to_expiry"
+test = ">"
+value = 14
+
+[[block_if]]
+fact = "market.today_is_expiry"        # no entry on an expiry day (skipped in the tests)
+test = "=="
+value = true
+
+[plan]
+entry_price_fact = "index.nifty_price"
+stop_price_fact = "none: held to expiry, loss capped by the bought put"
+maximum_entry_distance_percent = 0.5
+exit_rule = "hold to the weekly NIFTY expiry after the nearest one; settles at NIFTY's closing value that day"
+
+[option]
+underlying = "NIFTY"
+strike_below_percent = 3.0
+protection_points = 400
+expiry = "second_weekly"
+hold = "to_expiry"
+lot_size = 65
+
+[evidence]
+similar_trades = 200                   # development 2017-2021, estimated (conservative): 96% won, Rs +449,784
+versions_tried = 120                   # round 8 grid, one choice per situation (13 situations)
+report = "docs/CLIMATE_TEST_RESULT.md" # 2022 - Nov 2026 once, REAL prices: 54 trades, 96.3% won, Rs +69,120 (2 pts +61,139), PF 3.23, worst -29,187
+real_price_clear = true

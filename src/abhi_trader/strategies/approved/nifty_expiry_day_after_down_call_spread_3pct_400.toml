@@ -1,0 +1,65 @@
+# NIFTY bear call spread, 3.0% above with a 400-point wing, the nearest weekly expiry after today, on
+# an EXPIRY DAY after a DOWN day (NIFTY closed lower yesterday), entered at 15:00-15:25 ON the expiry day, when NO other situation card
+# gives a trade today (a leftover day). Today's expiring contracts are never traded. Does not use the in-day call.
+# Added 2 Dec 2026 from tools/situation_search7.py round 30 (docs/CLIMATE_TEST_PLAN.md, docs/CLIMATE_TEST_RESULT.md):
+# chosen on development with REAL prices 2022-2024, then clear ONCE on real prices 2025 - Nov 2026.
+# STATUS "tested": NOT approved. Loss capped by design: no entry when 400 x 65 - credit is over Rs 31,500.
+# Luck check (reported only): 18% of random same-size 2025-26 day sets earned as much.
+# Changing anything below (except status and approval) changes the fingerprint, so an approval would be lost.
+
+name = "nifty_expiry_day_after_down_call_spread_3pct_400"
+version = "1"
+status = "tested"
+source = "tools/situation_search7.py --f: leftover expiry day, yesterday down, call spread 3.0% above, 400 pt wing, nearest_weekly"
+direction = "sell_call"
+rank = 25
+use_from = 15:00:00
+use_until = 15:25:00
+suggestion_lives_seconds = 600
+approved_by_owner = false
+approved_fingerprint = ""
+
+[[required]]
+fact = "market.today_is_expiry"   # ONLY on an expiry day
+test = "=="
+value = true
+
+[[required]]
+fact = "market.yesterday_move"   # yesterday was a down day
+test = "<"
+value = 0.0
+
+[[required]]
+fact = "market.no_other_situation_trades"   # leftover day: no other situation card fits
+test = "=="
+value = true
+
+[[required]]
+fact = "option.max_loss"   # loss capped by design
+test = "<="
+value = 31500.0
+
+[[block_if]]
+fact = "market.days_to_expiry"
+test = ">"
+value = 8
+
+[plan]
+entry_price_fact = "index.nifty_price"
+stop_price_fact = "none: held to expiry, loss capped by the bought call"
+maximum_entry_distance_percent = 0.5
+exit_rule = "hold to the nearest weekly expiry after today; settles at NIFTY's closing value that day"
+
+[option]
+underlying = "NIFTY"
+strike_above_percent = 3.0
+protection_points = 400
+expiry = "nearest_weekly"
+hold = "to_expiry"
+lot_size = 65
+
+[evidence]
+similar_trades = 32                    # development 2022-2024, REAL prices: 32 trades, 97% won, Rs +17,735
+versions_tried = 303                   # round 30 grid (wider), one choice per situation
+report = "docs/CLIMATE_TEST_RESULT.md" # 2025 - Nov 2026 once, REAL prices: 24 trades, 91.7% won, Rs +12,365 (2 pts +9,656), PF 6.53, worst -1,771
+real_price_clear = true

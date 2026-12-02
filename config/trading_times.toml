@@ -1,0 +1,12 @@
+# TRADING TIMES, India time  (approved 28 Nov 2026; the intraday times still need testing)
+# Read and checked by shared/settings.py; no trading code acts on it yet. Check exchange and broker session times before using it.
+
+morning_report = "08:30"
+no_new_intraday_entries_after = "14:45"
+start_closing_intraday_trades = "15:10"
+entry_chart_minutes = 5                    # to be tested
+
+[speed_targets_seconds]                    # targets to test, not promises
+price_received_to_decision = 1
+decision_to_order_sent = 1
+news_and_ai_check = 20

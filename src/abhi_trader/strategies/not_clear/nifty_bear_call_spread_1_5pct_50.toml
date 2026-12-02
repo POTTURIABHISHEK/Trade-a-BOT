@@ -1,0 +1,51 @@
+# NIFTY bear call spread, 1.5% above, 50 points wide, held to expiry, on a BEARISH in-day call. Loss capped by
+# construction: at most 50 x 65 = Rs 3,250 minus the credit (owner's bearish cap Rs 5,000, 1 Dec 2026).
+# Added 1 Dec 2026. STATUS "tested": NOT approved. It is a PAPER candidate only: on 2025-26 it broke even (Rs -40), so
+# the default action on a bearish day is to stand aside. Evidence: docs/BEARISH_ROUND4.md.
+# Changing anything below (except status and approval) changes the fingerprint, so an approval would be lost.
+
+name = "nifty_bear_call_spread_1_5pct_50"
+version = "1"
+status = "tested"
+source = "tools/bearish_loop4.py, round 4, family A, bear call spread 1.5% above, 50 pts, E1 [F1] (docs/BEARISH_95_PLAN.md)"
+direction = "sell_call"
+rank = 5
+use_from = 10:15:00
+use_until = 15:15:00
+suggestion_lives_seconds = 600
+approved_by_owner = false
+approved_fingerprint = ""
+
+[[required]]
+fact = "market.in_day_call"
+test = "=="
+value = "bearish"
+
+[[required]]
+fact = "option.credit_after_charges"   # the spread must pay something after charges
+test = ">"
+value = 0
+
+[[block_if]]
+fact = "market.days_to_expiry"
+test = ">"
+value = 7
+
+[plan]
+entry_price_fact = "index.nifty_price"
+stop_price_fact = "none: held to expiry, loss capped by the bought call"
+maximum_entry_distance_percent = 0.5
+exit_rule = "hold both calls to the nearest weekly NIFTY expiry; settles at NIFTY's closing value that day"
+
+[option]
+underlying = "NIFTY"
+strike_above_percent = 1.5
+protection_points = 50
+expiry = "nearest_weekly"
+hold = "to_expiry"
+lot_size = 65
+
+[evidence]
+similar_trades = 50                    # development Oct 2022-Dec 2024: 94% won, Rs +715 (estimated prices)
+versions_tried = 135                   # round 4 settings x filters (plus rounds 1-3 and the share loop)
+report = "docs/BEARISH_ROUND4.md"      # 2025-26 (third look, information): 93 trades, 89.2% won, Rs -40, worst -3,183

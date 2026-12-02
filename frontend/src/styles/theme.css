@@ -1,0 +1,43 @@
+/* theme.css : colours, font and basic text. Change the look of the whole tool from the :root block. */
+:root {
+  --bg: #070a11;
+  --panel: rgba(15, 21, 34, 0.82);
+  --panel-solid: #0f1522;
+  --raised: #151d2e;
+  --line: rgba(148, 170, 214, 0.14);
+  --line-strong: rgba(148, 170, 214, 0.28);
+  --text: #e7ecf6;
+  --soft: #8d9ab3;
+  --accent: #5aa2ff;
+  --accent-soft: rgba(90, 162, 255, 0.14);
+  --good: #3ecf8e;
+  --good-bg: rgba(62, 207, 142, 0.12);
+  --warn: #e8b44c;
+  --warn-bg: rgba(232, 180, 76, 0.09);
+  --bad: #ff6b66;
+  --bad-bg: rgba(255, 91, 85, 0.12);
+  --stop: #d33a36;
+  --radius: 12px;
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 18px 40px -24px rgba(0, 0, 0, 0.9);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body {
+  margin: 0;
+  color: var(--text);
+  font: 14.5px/1.55 "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+}
+h1 { font-size: 1.35rem; font-weight: 600; letter-spacing: -0.015em; margin: 26px 0 14px; }
+h2 { font-size: 0.74rem; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: var(--soft); margin: 0 0 14px; }
+h3 { font-size: 1.15rem; font-weight: 600; letter-spacing: -0.01em; margin: 0; }
+p { margin: 10px 0; }
+ul { padding-left: 18px; }
+li::marker { color: var(--accent); }
+a { color: var(--accent); }
+.note { color: var(--soft); font-size: 0.84rem; }
+.icon { flex: none; }
+.read-only-aloud { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

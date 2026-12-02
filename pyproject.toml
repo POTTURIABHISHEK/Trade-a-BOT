@@ -1,0 +1,18 @@
+# Project settings for Python tools. Needs Python 3.12 or newer is what has been tested (3.12.6).
+[project]
+name = "abhi-ai-trader"
+version = "0.2.0"
+requires-python = ">=3.12"
+dependencies = ["pydantic==2.14.1", "tzdata==2026.5"]
+
+[project.optional-dependencies]
+postgresql = ["psycopg==3.3.9"]
+test = ["pytest==9.1.1"]
+# Research and IPO tools (tools/, backtesting/, research_*/, ipo_analysis/). Pinned to the versions the 811 tests
+# passed with on 2 Dec 2026. pandas 2.3.3 is older than numpy 2.5 (it warns that a future numpy will fail): upgrade
+# pandas and numpy TOGETHER, then run the full test suite before using the new versions.
+research = ["pandas==2.3.3", "numpy==2.5.3", "pypdf==6.21.2", "reportlab==5.1.0"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

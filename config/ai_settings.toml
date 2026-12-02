@@ -1,0 +1,10 @@
+# AI SETTINGS  (approved 28 Nov 2026)
+# Read and checked by shared/settings.py; no trading code acts on it yet. NEVER put an API key in this file or any file in this folder.
+
+provider = "openai"
+model = ""                                 # chosen after testing at stage 7
+backup_provider = ""                       # none: if OpenAI fails, entries that need AI stop
+deadline_seconds = 20                      # includes any retry; exits never wait
+warn_at_requests_per_day = 20
+stop_at_requests_per_day = 50              # catches a fault that keeps calling; open positions get priority
+# monthly_money_limit =                    # NOT SET

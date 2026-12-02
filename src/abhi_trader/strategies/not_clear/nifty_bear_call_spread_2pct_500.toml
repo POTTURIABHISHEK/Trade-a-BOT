@@ -1,0 +1,61 @@
+# DETACHED 1 Dec 2026: not clear. Its development profit came from one lucky sequence (the 4 Jun 2024 election-day
+# trade, -27,808, was skipped only by the "next expiry + one at a time" rule); 3 of 4 rule variants lost in 2023-24.
+# NIFTY bear call spread: sell the call 2% above, buy the call 500 points higher, held to the next expiry, on a
+# BEARISH in-day call. One at a time. Added 1 Dec 2026 from tools/situation_loop.py (family C2), real prices:
+# development Apr 2023-2024 and 2025-26 both profitable. Worst 2025-26 trade Rs -31,202: the owner accepted this
+# worst case (1 Dec 2026) in place of the Rs 5,000 bearish cap. Loss capped by construction at 500 x 65 = Rs 32,500
+# minus the credit. A 2x-credit stop cut the worst loss but was not clear (docs/SITUATIONS_REAL_RESULT.md, rounds 2-3).
+# STATUS "tested": NOT approved. Entry 15:00-15:25; on an expiry day use the NEXT expiry (type it), never today's.
+# Changing anything below (except status and approval) changes the fingerprint, so an approval would be lost.
+
+name = "nifty_bear_call_spread_2pct_500"
+version = "1"
+status = "tested"
+source = "tools/situation_loop.py, family C2: bear call spread 2.0% above, 500 pts, expiry day: next, one at a time, all"
+direction = "sell_call"
+rank = 4
+use_from = 15:00:00
+use_until = 15:25:00
+suggestion_lives_seconds = 600
+approved_by_owner = false
+approved_fingerprint = ""
+
+[[required]]
+fact = "market.in_day_call"
+test = "=="
+value = "bearish"
+
+[[block_if]]
+fact = "account.open_option_positions" # one at a time
+test = ">"
+value = 0
+
+[[block_if]]
+fact = "market.days_to_expiry"
+test = ">"
+value = 7
+
+[[block_if]]
+fact = "market.days_to_expiry"         # never today's expiry: on an expiry day, type the next one
+test = "<"
+value = 1
+
+[plan]
+entry_price_fact = "index.nifty_price"
+stop_price_fact = "none: held to expiry, loss capped by the bought call"
+maximum_entry_distance_percent = 0.5
+exit_rule = "hold both calls to the expiry chosen at entry; settles at NIFTY's closing value that day"
+
+[option]
+underlying = "NIFTY"
+strike_above_percent = 2.0
+protection_points = 500
+expiry = "nearest_weekly"
+hold = "to_expiry"
+lot_size = 65
+
+[evidence]
+similar_trades = 38                    # development Apr 2023-Dec 2024, real prices: 89.5% won, Rs +22,643, worst -2,837
+versions_tried = 455                   # 400 C2 settings (round 1) + 40 shapes x exits (round 2) + 15 exit rules (round 3)
+report = "docs/SITUATIONS_REAL_RESULT.md"   # 2025-26 once, real prices: 71 trades, 95.8% won, Rs +19,308, worst -31,202
+real_price_clear = false                # NOT clear: 3 of 4 entry-rule variants lost in 2023-24 (one lucky sequence)

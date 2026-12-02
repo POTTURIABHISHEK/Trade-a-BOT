@@ -1,0 +1,46 @@
+# MARKET CONDITION RULES: how each day is described
+# PROPOSED 28 Nov 2026: starting values. They are NOT approved and NOT tested for usefulness.
+# Read and checked by shared/settings.py; used by analysis/detect_market_condition.py.
+# "Efficiency" = net price change divided by all the up and down movement: near 1 is a straight line, near 0 goes nowhere.
+
+[indicators]
+fast_average_days = 20
+slow_average_days = 50
+slope_days = 5                              # the fast average must have risen or fallen over this many days
+efficiency_days = 20
+
+[direction]
+trend_min_efficiency = 0.30                 # needed to call bullish or bearish
+sideways_max_efficiency = 0.20              # sideways needs low efficiency ...
+sideways_max_average_gap_percent = 2.0      # ... and the two averages close together. Anything else is "unclear"
+max_one_day_share_of_trend = 0.50           # if one day made more than this share of the whole move, it is not yet a trend
+
+[volatility]                                # India VIX compared with its own past
+history_days = 252
+calm_below_percentile = 25.0
+high_from_percentile = 75.0
+extreme_from_percentile = 95.0
+
+[opening]
+gap_percent = 0.5
+
+[movement]                                  # during the day, on finished 5-minute NIFTY candles
+minimum_candles = 12
+trend_min_efficiency = 0.50
+trend_min_move_percent = 0.30
+flat_max_efficiency = 0.25
+range_bound_max_range_percent = 0.80        # low efficiency inside this range: range-bound; wider: choppy
+reversal_min_swing_percent = 0.50
+reversal_min_given_back = 0.70
+breakout_lookback_candles = 12
+reversal_max_start_crossings = 2            # a day that keeps crossing its opening price is not a reversal
+
+[participation]
+minimum_stocks = 150
+broad_share = 0.65
+index_move_percent = 0.30
+
+[stress]
+day_move_percent = 2.0
+one_candle_move_percent = 0.70
+low_volume_ratio = 0.50

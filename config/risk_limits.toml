@@ -1,0 +1,27 @@
+# MONEY AND RISK LIMITS  (approved 28 Nov 2026)
+# Change a number here to change a limit. Read and checked by shared/settings.py; no trading code acts on it yet.
+# A changed limit is not a tested limit: test it before using it. Real losses can exceed any limit.
+
+capital_rupees = 60000                     # shared by intraday stocks and options
+use_borrowed_buying_power = false          # position value may not exceed available cash
+
+[per_trade_risk_rupees]
+high_confidence = 300
+medium_confidence = 150
+low_confidence = 0                         # 0 means no real trade
+unproven = 0
+
+[daily]
+stop_new_trades_at_loss_rupees = 900
+max_new_trades = 3
+losing_trades_before_pause = 2
+extra_high_confidence_trades_after_pause = 1   # counted inside max_new_trades and the daily loss
+profits_increase_loss_room = false
+
+[total]
+pause_for_review_at_fall_rupees = 6000     # measured from the highest account value
+
+[positions]
+max_open = 2
+max_per_sector = 1
+# max_rupees_per_stock =                   # NOT SET: decide before strategy testing

@@ -1,0 +1,19 @@
+# Round 1 (swing) test costs. Rules: docs/SHORT_TERM_TEST_PLAN.md.
+# Charges confirmed by the owner on 1 Dec 2026 from Kotak's charges page:
+#   brokerage 0 on delivery (Rs 10 per order on intraday and F&O, not used by this swing test),
+#   NSE transaction 0.00307%, SEBI Rs 10 per crore (0.0001%), STT 0.1% both sides, stamp 0.015% buy side, GST 18%.
+# The depository (DP) charge per sale was not on that page: Rs 25 is kept as a cautious figure (higher than the
+# usual Rs 20 + GST = Rs 23.60). Replace it when the owner reads it from a contract note.
+charges_confirmed = true
+
+[charges]
+brokerage_percent_per_side = 0.0
+securities_tax_percent_per_side = 0.1
+stamp_buy_percent = 0.015
+exchange_and_sebi_percent_per_side = 0.00317
+gst_percent = 18.0
+depository_charge_rupees_per_sale = 25.0
+
+[slippage]
+normal_percent_per_side = 0.15
+higher_percent_per_side = 0.30

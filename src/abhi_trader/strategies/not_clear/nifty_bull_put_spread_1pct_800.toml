@@ -1,0 +1,55 @@
+# DETACHED 1 Dec 2026 by the climate test (docs/CLIMATE_TEST_RESULT.md): profitable in 8 of 10 years, but its worst
+# year (2018, estimated, premiums -20%) lost more than its best real-price year gained.
+# NIFTY bull put spread: sell the put 1% below, buy the put 800 points lower, held to expiry.
+# Added 1 Dec 2026 from tools/situation_loop.py (docs/SITUATIONS_REAL_PLAN.md, docs/SITUATIONS_REAL_RESULT.md): chosen on
+# development (Apr 2023-2024) with REAL end-of-day option prices, then clear once on 2025-26 with real prices.
+# STATUS "tested": NOT approved. Entry near the close (15:00-15:25) after a bullish in-day call; no entry on an expiry day.
+# Loss capped at 800 x 65 = Rs 52,000 minus the credit (worst 2025-26 trade Rs -39,823). Breaks Rs 300 per trade.
+# Changing anything below (except status and approval) changes the fingerprint, so an approval would be lost.
+
+name = "nifty_bull_put_spread_1pct_800"
+version = "1"
+status = "tested"
+source = "tools/situation_loop.py, family P2: bull put spread 1.0% below, 800 pts, expiry day: skip, all"
+direction = "sell_put"
+rank = 3
+use_from = 15:00:00
+use_until = 15:25:00
+suggestion_lives_seconds = 600
+approved_by_owner = false
+approved_fingerprint = ""
+
+[[required]]
+fact = "market.in_day_call"
+test = "=="
+value = "bullish"
+
+[[block_if]]
+fact = "market.days_to_expiry"
+test = ">"
+value = 7
+
+[[block_if]]
+fact = "market.today_is_expiry"        # no entry on an expiry day (skipped in the real-price tests)
+test = "=="
+value = true
+
+[plan]
+entry_price_fact = "index.nifty_price"
+stop_price_fact = "none: held to expiry, loss capped by the bought put"
+maximum_entry_distance_percent = 0.5
+exit_rule = "hold to the nearest weekly NIFTY expiry after today; settles at NIFTY's closing value that day"
+
+[option]
+underlying = "NIFTY"
+strike_below_percent = 1.0
+protection_points = 800
+expiry = "nearest_weekly"
+hold = "to_expiry"
+lot_size = 65
+
+[evidence]
+similar_trades = 111                   # development Apr 2023-Dec 2024, real prices: 93% won, Rs +97,272
+versions_tried = 400
+report = "docs/SITUATIONS_REAL_RESULT.md"   # 2025-26 once, real prices: 125 trades, 91.2% won, Rs +70,170 (2 pts +53,996), PF 1.38, worst -39,823
+real_price_clear = false                # NOT clear after the climate test: 2018 (estimated) lost Rs -151,103, more than its best real year

@@ -1,0 +1,321 @@
+/*
+screens.test.tsx
+
+WHAT IT DOES : Checks the safety behaviour of the screens.
+WHY NEEDED   : A screen that hides an urgent trade, or pretends Stop worked, would be dangerous.
+CHANGE IT    : when a screen's safety behaviour changes.
+BUILD STAGE  : 8 (Controller, dashboard, reports)
+STATUS       : BUILT (stage 8, screens only).
+RUN          : npm test   (in the frontend folder)
+
+@vitest-environment jsdom
+*/
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { App } from "../App";
+import { indiaTime } from "../components/display";
+import { SafePicture } from "../components/SafePicture";
+import { StopPanel } from "../components/StopPanel";
+import { isExpired, SuggestionCard } from "../components/SuggestionCard";
+import { OpenTradesPage } from "../pages/OpenTradesPage";
+import { TodayPage } from "../pages/TodayPage";
+import { sampleSnapshot, SCENARIOS, type Scenario } from "../services/sampleData";
+import { AgentsPage } from "../pages/AgentsPage";
+import { SystemPage } from "../pages/SystemPage";
+import { AGENTS } from "../services/agentInfo";
+import { MARKET_SECTIONS } from "../services/marketSections";
+import { dashboardApi, type DashboardApi } from "../services/dashboardApi";
+import { screenSnapshot, stopSource } from "../services/screenDataSource";
+import type { SystemStatus } from "../types/screenData";
+
+const text = () => document.body.textContent ?? "";
+const choose = (scenario: Scenario) => fireEvent.change(screen.getByRole("combobox"), { target: { value: scenario } });
+const go = (page: string) => {
+  window.location.hash = page;
+  fireEvent(window, new HashChangeEvent("hashchange"));
+};
+
+const REAL: SystemStatus = {
+  stopOn: false,
+  stopReason: null,
+  download: { saved: 50, needed: 100, complete: false, stocksNotFound: 3, lastSavedAt: "2026-12-01T10:00:00+05:30" },
+  strategyTest: "not_run",
+  checkedAt: "2026-12-01T10:01:00+05:30",
+};
+
+/** A pretend Python side. */
+function fakeApi(changes: Partial<DashboardApi> = {}): DashboardApi {
+  return {
+    isLoggedIn: async () => true,
+    logIn: async () => ({ done: true, message: "Logged in." }),
+    logOut: async () => true,
+    status: async () => REAL,
+    stop: async () => ({ done: true, message: "Confirmed: Stop is on." }),
+    resume: async () => ({ done: true, message: "Confirmed: Stop is off." }),
+    longTermList: async () => ({ kind: "missing", message: "Long-term facts are not built yet." }),
+    longTermPaper: async () => ({ kind: "missing", message: "Long-term paper trading has not run yet." }),
+    longTermCompany: async () => ({ kind: "missing", message: "No saved facts for that share." }),
+    ipoList: async () => ({ kind: "missing", message: "No IPO ratings yet." }),
+    ipoRefresh: async () => ({ done: false, message: "Not set up." }),
+    ...changes,
+  };
+}
+
+const openScreens = async (api = fakeApi()) => {
+  render(<App api={api} />);
+  await screen.findByRole("combobox");
+};
+
+beforeEach(() => {
+  window.location.hash = "";
+  vi.stubGlobal("fetch", () => {
+    throw new Error("the sample screens must not use the network");
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+test("every screen in every example says it is made-up sample data", async () => {
+  await openScreens();
+  for (const scenario of Object.keys(SCENARIOS) as Scenario[]) {
+    choose(scenario);
+    for (const page of ["today", "trades", "safety", "history"]) {
+      go(page);
+      expect(text()).toContain("SAMPLE DATA: made up");
+    }
+    for (const s of sampleSnapshot(scenario).decision.suggestions) expect(s.symbol).toMatch(/^SAMPLE-/);
+    for (const t of sampleSnapshot(scenario).openTrades) expect(t.symbol).toMatch(/^SAMPLE-/);
+  }
+});
+
+test("a suggestion shows everything needed to judge it", () => {
+  const data = sampleSnapshot("normal");
+  render(<TodayPage decision={data.decision} now={data.asOf} />);
+  for (const part of ["SAMPLE-A", "BUY", "501.00", "494.00", "515.00", "142.10", "medium confidence", "50 similar", "Valid until"])
+    expect(text()).toContain(part);
+  expect(text()).not.toContain("EXPIRED");
+});
+
+test("an expired or unreadable time is marked do not use", () => {
+  const s = sampleSnapshot("normal").decision.suggestions[0]!;
+  expect(isExpired(s.expiresAt, s.expiresAt)).toBe(true);
+  expect(isExpired("rubbish", s.madeAt)).toBe(true);
+  expect(isExpired(s.expiresAt, "rubbish")).toBe(true);
+  render(<SuggestionCard suggestion={s} now="2026-12-01T10:05:00+05:30" />);
+  expect(text()).toContain("EXPIRED: do not use");
+});
+
+test("a No trade day gives the reasons", () => {
+  const data = sampleSnapshot("noTrade");
+  render(<TodayPage decision={data.decision} now={data.asOf} />);
+  expect(text()).toContain("No trade");
+  expect(text()).toContain("there is no approved rule");
+});
+
+test("urgent trades and Stop are shown on every screen", async () => {
+  await openScreens(fakeApi({ status: async () => ({ ...REAL, stopOn: true, stopReason: "checking" }) }));
+  choose("urgent");
+  await screen.findByText(/no new trades/);
+  for (const page of ["today", "trades", "safety", "history"]) {
+    go(page);
+    expect(text()).toContain("2 sample open trade(s) need you now");
+    expect(text()).toContain("no new trades");
+  }
+});
+
+test("a trade that cannot be checked is never shown as all right", () => {
+  render(<OpenTradesPage trades={sampleSnapshot("urgent").openTrades} />);
+  expect(text()).toContain("CLOSE THIS TRADE");
+  expect(text()).toContain("CANNOT CHECK: look at your broker");
+  expect(text()).toContain("NOT KNOWN");
+  expect(text()).not.toContain("No exit rule met");
+});
+
+const safetyOf = (stopOn: boolean | null) => ({ ...sampleSnapshot("normal").safety, stopOn });
+
+test("Stop shows only what Python confirms, and never changes the state by itself", async () => {
+  const sent: string[] = [];
+  const api = fakeApi({
+    stop: async (reason) => {
+      sent.push(reason);
+      return { done: false, message: "NOT CONFIRMED. The tool did not answer." };
+    },
+  });
+  render(<StopPanel safety={safetyOf(false)} source={stopSource(api, () => {})} />);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "look first" } });
+  fireEvent.click(screen.getByRole("button", { name: "Stop new trades" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("NOT CONFIRMED");
+  expect(sent).toEqual(["look first"]);
+  expect(text()).toContain("Stop is off");
+});
+
+test("resume needs a reason and the exact word", () => {
+  render(<StopPanel safety={safetyOf(true)} source={stopSource(fakeApi(), () => {})} />);
+  const button = screen.getByRole<HTMLButtonElement>("button", { name: "Resume" });
+  const [reason, word] = screen.getAllByRole("textbox") as [HTMLElement, HTMLElement];
+  fireEvent.change(word, { target: { value: "RESUME" } });
+  expect(button.disabled).toBe(true);
+  fireEvent.change(reason, { target: { value: "checked" } });
+  fireEvent.change(word, { target: { value: "resume" } });
+  expect(button.disabled).toBe(true);
+  fireEvent.change(word, { target: { value: "RESUME" } });
+  expect(button.disabled).toBe(false);
+});
+
+test("a Stop switch that cannot be read counts as stopped", () => {
+  render(<StopPanel safety={safetyOf(null)} source={stopSource(fakeApi(), () => {})} />);
+  expect(text()).toContain("treat as stopped");
+});
+
+test("the Stop state comes from Python, never from the sample; no answer means not known", () => {
+  expect(screenSnapshot("urgent", REAL).safety.stopOn).toBe(false);
+  expect(screenSnapshot("normal", { ...REAL, stopOn: true }).safety.stopOn).toBe(true);
+  expect(screenSnapshot("normal", null).safety.stopOn).toBeNull();
+});
+
+test("when the tool stops answering, every screen says so", async () => {
+  await openScreens(fakeApi({ status: async () => null }));
+  await screen.findByText(/nothing real on these screens can be trusted/);
+  expect(text()).toContain("Stop is on or cannot be read");
+});
+
+test("nothing is shown before login", async () => {
+  render(<App api={fakeApi({ isLoggedIn: async () => false })} />);
+  await screen.findByRole("button", { name: "Log in" });
+  expect(text()).not.toContain("SAMPLE-");
+  expect(screen.queryByRole("navigation")).toBeNull();
+});
+
+test("a wrong password stays on login with the reason; the right one opens the screens", async () => {
+  const api = fakeApi({
+    isLoggedIn: async () => false,
+    logIn: async (word) =>
+      word === "right" ? { done: true, message: "" } : { done: false, message: "Wrong password." },
+  });
+  render(<App api={api} />);
+  const type = async (word: string) => {
+    fireEvent.change(await screen.findByLabelText("Password"), { target: { value: word } });
+    fireEvent.click(screen.getByRole("button", { name: "Log in" }));
+  };
+  await type("wrong");
+  expect((await screen.findByRole("alert")).textContent).toBe("Wrong password.");
+  expect(screen.queryByRole("navigation")).toBeNull();
+  await type("right");
+  await screen.findByRole("navigation");
+});
+
+test("an ended login and Log out both return to login", async () => {
+  render(<App api={fakeApi({ status: async () => "logged_out" })} />);
+  await screen.findByRole("button", { name: "Log in" });
+  cleanup();
+  await openScreens();
+  fireEvent.click(screen.getByRole("button", { name: "Log out" }));
+  await screen.findByRole("button", { name: "Log in" });
+});
+
+test("a Log out the tool did not confirm is not claimed", async () => {
+  await openScreens(fakeApi({ logOut: async () => false }));
+  fireEvent.click(screen.getByRole("button", { name: "Log out" }));
+  await screen.findByText(/NOT logged out/);
+  expect(screen.getByRole("navigation")).toBeTruthy();
+});
+
+test("when nothing answers, no request is reported as done", async () => {
+  expect(await dashboardApi.isLoggedIn()).toBeNull();
+  expect(await dashboardApi.status()).toBeNull();
+  expect((await dashboardApi.stop("x")).done).toBe(false);
+  expect(await dashboardApi.logOut()).toBe(false);
+});
+
+test("a reply that does not confirm the new Stop state is not reported as done", async () => {
+  vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ stopOn: false }), { status: 200 }));
+  expect((await dashboardApi.stop("x")).done).toBe(false);
+});
+
+test("System shows real progress and warns when the download has gone quiet", () => {
+  render(<SystemPage status={REAL} />);
+  expect(text()).toContain("50 of 100 (50%)");
+  expect(text()).not.toContain("may have stopped");
+  cleanup();
+  render(<SystemPage status={{ ...REAL, checkedAt: "2026-12-01T10:30:00+05:30" }} />);
+  expect(text()).toContain("may have stopped");
+  cleanup();
+  render(<SystemPage status={{ ...REAL, download: null, strategyTest: null }} />);
+  expect(text()).toContain("NOT KNOWN");
+});
+
+test("the 3D page says it is only a picture, and still works when 3D cannot be drawn", async () => {
+  render(<AgentsPage moving={false} />);
+  expect(text()).toContain("Picture of the design only");
+  await waitFor(() => expect(text()).toContain("cannot draw the 3D picture"), { timeout: 8000 });
+  expect(AGENTS).toHaveLength(7);
+  fireEvent.click(screen.getByRole("button", { name: "News intelligence" }));
+  expect(text()).toContain("Not built");
+  fireEvent.click(screen.getByRole("button", { name: "Execution" }));
+  expect(text()).toContain("cannot send real orders");
+});
+
+test("movement can be switched off", async () => {
+  await openScreens();
+  const button = screen.getByRole("button", { name: /Motion:/ });
+  const before = document.documentElement.dataset["motion"];
+  fireEvent.click(button);
+  expect(document.documentElement.dataset["motion"]).not.toBe(before);
+});
+
+test("all five market sections are in the menu, say their true state and give no suggestion", async () => {
+  await openScreens();
+  expect(Object.keys(MARKET_SECTIONS)).toHaveLength(5);
+  for (const [page, section] of Object.entries(MARKET_SECTIONS)) {
+    go(page);
+    await screen.findByRole("heading", { level: 1, name: section.title });
+    expect(screen.getByRole("navigation").textContent).toContain(section.title);
+    const shown = document.querySelector("main")?.textContent ?? "";
+    expect(shown).toContain(section.state);
+    expect(shown).toContain("No suggestions");
+    // Long term shows measured facts from saved files (see longTerm.test.tsx); the others show none
+    if (page !== "longterm" && page !== "ipo") expect(shown).toContain("shows no market figures");
+    expect(shown).not.toContain("SAMPLE-");
+  }
+});
+
+test("History does not invent a test result", async () => {
+  await openScreens();
+  go("history");
+  await screen.findByRole("heading", { level: 1, name: "History" });
+  expect(text()).toContain("Not tested yet");
+  expect(text()).not.toContain("Passed the test");
+});
+
+test("a sample limit that is full is shown as blocking", () => {
+  for (const scenario of Object.keys(SCENARIOS) as Scenario[]) {
+    for (const line of sampleSnapshot(scenario).safety.limits) {
+      if (/^\d+$/.test(line.limit)) expect(line.blocking, line.name).toBe(Number(line.now) >= Number(line.limit));
+    }
+  }
+});
+
+test("times are written in India time", () => {
+  expect(indiaTime("2026-12-01T04:30:00Z")).toContain("10:00:00");
+  expect(indiaTime("rubbish")).toBe("time not known");
+});
+
+test("a picture that crashes leaves the rest of the screen standing", () => {
+  const Broken = (): never => {
+    throw new Error("made-up picture failure");
+  };
+  const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+  render(
+    <>
+      <p>URGENT WARNING</p>
+      <SafePicture>
+        <Broken />
+      </SafePicture>
+    </>,
+  );
+  expect(text()).toContain("URGENT WARNING");
+  expect(text()).toContain("The picture failed to load");
+  quiet.mockRestore();
+});

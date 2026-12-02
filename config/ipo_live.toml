@@ -1,0 +1,12 @@
+# LIVE IPO SETTINGS  (asked by the owner, 2 Dec 2026)
+# Used by ipo_analysis/live_ipos.py: ChatGPT (OpenAI API with web search) finds open and coming IPOs and drafts
+# each one's 100-point scorecard. NEVER put the API key here: it goes in the .env file as OPENAI_API_KEY=...
+
+model = "gpt-5"                          # an OpenAI model that supports the web_search tool; change if needed
+deadline_seconds = 240                   # one request, including its web searches
+include_sme = true                       # false: main-board issues only (fewer requests)
+days_ahead = 14                          # "opening soon" means opening within this many days
+refresh_hours = 6                        # the dashboard fetches again when the list is older than this
+rescore_open_hours = 12                  # an open IPO's draft is redone after this many hours (subscription changes)
+most_scored_per_refresh = 8              # cost guard: new or stale drafts made in one refresh
+stop_at_requests_per_day = 40            # catches a fault that keeps calling OpenAI

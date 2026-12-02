@@ -1,0 +1,58 @@
+# NIFTY bull put spread, round-2 best setting (S3): sell a put 2% below NIFTY, buy a put 800 points lower, hold to the
+# nearest weekly expiry. ONE AT A TIME, and only when the credit after charges is Rs 300 or more.
+# Added 1 Dec 2026 at the owner's request. STATUS "tested": NOT approved, so the tool never suggests it with money;
+# tools/bullish_setups.py shows it and keeps a PAPER record. Evidence: docs/BULLISH_95_ROUND2.md.
+# Before approval: worst test trade Rs -24,369 vs Rs 300 per trade in config/risk_limits.toml; max loss per lot about
+# Rs 52,000 minus the credit (fits Rs 60,000 only one at a time); prices were estimated.
+# Changing anything below (except status and approval) changes the fingerprint, so an approval would be lost.
+
+name = "nifty_bull_put_spread_2pct_800"
+version = "1"
+status = "paper"                        # owner approved PAPER trading, 1 Dec 2026 (not real money)
+source = "tools/bullish_loop2.py, round 2, S3 spread 2.0% below, 800 pts, E1 [F1 all] (docs/BULLISH_95_PLAN.md)"
+direction = "sell_put"
+rank = 2
+use_from = 10:15:00
+use_until = 15:15:00
+suggestion_lives_seconds = 600
+approved_by_owner = false
+approved_fingerprint = ""
+
+[[required]]
+fact = "market.in_day_call"            # from the in-day check (tools/in_day_check.py, rules in-day-1)
+test = "=="
+value = "bullish"
+
+[[required]]
+fact = "option.credit_after_charges"   # (sold put - bought put) x lot - charges of both orders, in rupees
+test = ">="
+value = 300
+
+[[block_if]]
+fact = "account.open_option_positions" # this setup's own open spreads: one at a time
+test = ">"
+value = 0
+
+[[block_if]]
+fact = "market.days_to_expiry"
+test = ">"
+value = 7
+
+[plan]
+entry_price_fact = "index.nifty_price"
+stop_price_fact = "none: held to expiry, loss capped by the bought put"
+maximum_entry_distance_percent = 0.5
+exit_rule = "hold both puts to the nearest weekly NIFTY expiry; settles at NIFTY's closing value that day"
+
+[option]
+underlying = "NIFTY"
+strike_below_percent = 2.0
+protection_points = 800
+expiry = "nearest_weekly"
+hold = "to_expiry"
+lot_size = 65
+
+[evidence]
+similar_trades = 54                    # development Oct 2022-Dec 2024: 100% won, Rs +72,986 (estimated prices)
+versions_tried = 162                   # round-2 spread settings, development only
+report = "docs/BULLISH_95_ROUND2.md"   # 2025-26 (third look, information): 62 trades, 93.5% won, Rs +25,966, worst -24,369

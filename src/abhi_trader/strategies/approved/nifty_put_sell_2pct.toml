@@ -1,0 +1,52 @@
+# NIFTY naked put sell, 2% below, held to expiry, on a bullish in-day call.
+# Added 1 Dec 2026 at the owner's request. STATUS "tested": NOT approved, so the tool never uses it.
+# Before approval: it breaks risk_limits.toml (worst test trade Rs -23,828 vs Rs 300 per trade), needs margin far
+# above Rs 60,000 (up to 4 open at once in tests), and its prices were estimated. Evidence: docs/BULLISH_95_RESULT.md.
+# Changing anything below (except status and approval) changes the fingerprint, so an approval would be lost.
+
+name = "nifty_put_sell_2pct"
+version = "1"
+status = "paper"                        # owner approved PAPER trading, 1 Dec 2026 (not real money)
+source = "tools/bullish_loop.py, family B, round F1 (docs/BULLISH_95_PLAN.md)"
+direction = "sell_put"
+rank = 1
+use_from = 15:00:00                    # entry near the close, as in the real-price check
+use_until = 15:25:00
+suggestion_lives_seconds = 600
+approved_by_owner = false
+approved_fingerprint = ""
+
+[[required]]
+fact = "market.in_day_call"            # from the in-day check (tools/in_day_check.py, rules in-day-1)
+test = "=="
+value = "bullish"
+
+[[block_if]]
+fact = "market.days_to_expiry"         # no new sale when the nearest weekly expiry is beyond the next one
+test = ">"
+value = 7
+
+[[block_if]]
+fact = "market.today_is_expiry"        # no entry on an expiry day (skipped in the real-price tests)
+test = "=="
+value = true
+
+[plan]
+entry_price_fact = "index.nifty_price"
+stop_price_fact = "none: held to expiry"
+maximum_entry_distance_percent = 0.5
+exit_rule = "hold to the nearest weekly NIFTY expiry; settles at NIFTY's closing value that day"
+
+[option]
+underlying = "NIFTY"
+strike_below_percent = 2.0
+protection_points = 0
+expiry = "nearest_weekly"
+hold = "to_expiry"
+lot_size = 65
+
+[evidence]
+similar_trades = 106                   # development Oct 2022-Dec 2024: 98.1% won, Rs +106,149 (estimated prices)
+versions_tried = 672                   # 168 settings x 4 filter rounds
+report = "docs/BULLISH_95_RESULT.md"   # 2025-26 once: 117 trades, 95.7% won, Rs +92,030, worst Rs -23,828
+real_price_clear = true                 # tools/real_price_check.py, 1 Dec 2026 (docs/REAL_PRICE_CHECK.md)

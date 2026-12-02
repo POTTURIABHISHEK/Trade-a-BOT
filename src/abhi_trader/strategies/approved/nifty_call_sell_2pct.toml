@@ -1,0 +1,49 @@
+# NIFTY naked call sell, 2% above, held to expiry, on a BEARISH in-day call (the mirror of nifty_put_sell_2pct).
+# Added 1 Dec 2026 (owner: bearish side as well). STATUS "tested": NOT approved; tools/situation_check.py shows it and
+# keeps a PAPER record. Evidence: docs/BEARISH_95_RESULT.md (round 1, family B). Bear call spreads (rounds 1-3,
+# docs/BEARISH_95_ROUND2.md) lost money on 2025-26 and are NOT cards.
+# Before approval: worst test trade Rs -50,228 vs Rs 300 per trade; no loss limit (naked); margin far above Rs 60,000;
+# up to 4 open at once in tests; with premiums 20% lower it lost Rs -59,971 on 2025-26. Prices were estimated.
+# Changing anything below (except status and approval) changes the fingerprint, so an approval would be lost.
+
+name = "nifty_call_sell_2pct"
+version = "1"
+status = "paused"                       # owner set a Rs 5,000 cap for bearish trades (1 Dec 2026): a naked call has no cap
+source = "tools/bearish_loop.py, family B, round F1 (docs/BEARISH_95_PLAN.md)"
+direction = "sell_call"
+rank = 4
+use_from = 10:15:00
+use_until = 15:15:00
+suggestion_lives_seconds = 600
+approved_by_owner = false
+approved_fingerprint = ""
+
+[[required]]
+fact = "market.in_day_call"            # from the in-day check (tools/in_day_check.py, rules in-day-1)
+test = "=="
+value = "bearish"
+
+[[block_if]]
+fact = "market.days_to_expiry"
+test = ">"
+value = 7
+
+[plan]
+entry_price_fact = "index.nifty_price"
+stop_price_fact = "none: held to expiry"
+maximum_entry_distance_percent = 0.5
+exit_rule = "hold to the nearest weekly NIFTY expiry; settles at NIFTY's closing value that day"
+
+[option]
+underlying = "NIFTY"
+strike_above_percent = 2.0
+protection_points = 0
+expiry = "nearest_weekly"
+hold = "to_expiry"
+lot_size = 65
+
+[evidence]
+similar_trades = 56                    # development Oct 2022-Dec 2024: 96.4% won, Rs +34,763 (estimated prices)
+versions_tried = 924                   # 132 round-1 settings x 7 filter rounds; plus 288 spread settings in rounds 2-3
+report = "docs/BEARISH_95_RESULT.md"   # 2025-26 once: 106 trades, 94.3% won, Rs +18,923, worst -50,228
+real_price_clear = true                 # tools/real_price_check.py, 1 Dec 2026 (docs/REAL_PRICE_CHECK.md)

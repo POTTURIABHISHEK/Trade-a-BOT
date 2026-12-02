@@ -1,0 +1,66 @@
+# NIFTY bear call spread, 3% above with a 400-point wing, entered ON a NIFTY expiry day (15:00-15:25) on the next
+# weekly expiry after today, when NIFTY's previous close is above both its 50-day and 200-day averages.
+# Today's expiring contracts are never traded. Does not use the in-day call.
+# Added 2 Dec 2026 from tools/situation_search7.py round 28b (docs/CLIMATE_TEST_PLAN.md, docs/CLIMATE_TEST_RESULT.md):
+# chosen on development with REAL prices 2022-2024 (owner-approved method change, 2 Dec), then clear ONCE on real
+# prices 2025 - Nov 2026. STATUS "tested": NOT approved. The first EXPIRY-DAY situation.
+# Loss capped by design: no entry when the largest possible loss (400 x 65 - credit) is over Rs 31,500.
+# Luck check (reported only): 24% of random same-size 2025-26 expiry-day sets earned as much.
+# Changing anything below (except status and approval) changes the fingerprint, so an approval would be lost.
+
+name = "nifty_expiry_day_uptrend_call_spread_3pct_400"
+version = "1"
+status = "tested"
+source = "tools/situation_search7.py --b: expiry day, uptrend, call spread 3.0% above, 400 pt wing, next expiry"
+direction = "sell_call"
+rank = 19
+use_from = 15:00:00
+use_until = 15:25:00
+suggestion_lives_seconds = 600
+approved_by_owner = false
+approved_fingerprint = ""
+
+[[required]]
+fact = "market.today_is_expiry"        # ONLY on an expiry day; trades the next expiry after today
+test = "=="
+value = true
+
+[[required]]
+fact = "market.above_50_day"
+test = "=="
+value = true
+
+[[required]]
+fact = "market.above_200_day"
+test = "=="
+value = true
+
+[[required]]
+fact = "option.max_loss"               # loss capped by design
+test = "<="
+value = 31500.0
+
+[[block_if]]
+fact = "market.days_to_expiry"         # the next expiry after today is about a week away
+test = ">"
+value = 8
+
+[plan]
+entry_price_fact = "index.nifty_price"
+stop_price_fact = "none: held to expiry, loss capped by the bought call"
+maximum_entry_distance_percent = 0.5
+exit_rule = "hold to the next weekly expiry after today; settles at NIFTY's closing value that day"
+
+[option]
+underlying = "NIFTY"
+strike_above_percent = 3.0
+protection_points = 400
+expiry = "nearest_weekly"
+hold = "to_expiry"
+lot_size = 65
+
+[evidence]
+similar_trades = 50                    # development 2022-2024, REAL prices: 100% won, Rs +23,584
+versions_tried = 213                   # round 28 grid (nearest, after next, third expiry), one choice per situation
+report = "docs/CLIMATE_TEST_RESULT.md" # 2025 - Nov 2026 once, REAL prices: 25 trades, 96.0% won, Rs +7,256 (2 pts +5,085), PF 25.1, worst -301
+real_price_clear = true

@@ -1,0 +1,53 @@
+/* motion.css : all movement. It is smooth and short. Warnings are never hidden or delayed by it. */
+@keyframes enter { from { opacity: 0.2; transform: translateY(14px); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes enter-3d { from { opacity: 0; transform: translateY(22px) rotateX(-14deg); } to { opacity: 1; transform: none; } }
+@keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes halo { 0% { box-shadow: 0 0 0 0 currentColor; } 100% { box-shadow: 0 0 0 7px transparent; } }
+@keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes refused { 0%, 100% { translate: 0; } 20%, 60% { translate: -7px; } 40%, 80% { translate: 7px; } }
+@keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes edge-light { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+
+main > * { animation: enter 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+main > :nth-child(2) { animation-delay: 0.05s; }
+main > :nth-child(3) { animation-delay: 0.1s; }
+main > :nth-child(4) { animation-delay: 0.15s; }
+main > :nth-child(n + 5) { animation-delay: 0.19s; }
+main > .tiles { animation: none; }
+.tiles > * { animation: enter-3d 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+.tiles > :nth-child(2) { animation-delay: 0.07s; }
+.tiles > :nth-child(3) { animation-delay: 0.14s; }
+.tiles > :nth-child(4) { animation-delay: 0.21s; }
+/* anything urgent is there at once, in full */
+main > .card.urgent, main > .warnings, .tiles > .tile.bad { animation: none; }
+.card.urgent::before { animation: edge-light 1.8s ease-in-out infinite; }
+
+.field, .history li, tbody tr, .agent-row { animation: appear 0.5s ease both; }
+.field:nth-child(2n), .history li:nth-child(2n), tbody tr:nth-child(2n) { animation-delay: 0.08s; }
+.field:nth-child(3n), tbody tr:nth-child(3n) { animation-delay: 0.14s; }
+.card.urgent .field { animation: none; }
+.agent-detail { animation: enter 0.35s ease both; }
+
+.card, .tile, nav a, button, input, select, tbody tr, .agent-row { transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.18s ease-out; }
+button:not(:disabled):active { transform: translateY(1px); }
+nav a[aria-current="page"]::before { animation: grow 0.25s ease both; }
+.status-chip i, .live-dot { color: var(--good); animation: halo 2s ease-out infinite; }
+.status-chip.bad i { color: var(--bad); }
+.progress span { transition: width 0.8s ease; }
+.progress.running span::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent); animation: sweep 1.8s ease-in-out infinite; }
+
+.logo-line { stroke-dasharray: 1; animation: draw 1.4s 0.15s cubic-bezier(0.4, 0, 0.2, 1) both; }
+.backdrop-canvas { animation: appear 1.4s ease both; }
+.stage { animation: appear 0.6s ease both; }
+.login-intro > * { animation: enter 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.login-intro > :nth-child(2) { animation-delay: 0.08s; }
+.login-intro > :nth-child(3) { animation-delay: 0.16s; }
+.login-intro > :nth-child(4) { animation-delay: 0.24s; }
+.login-intro > :nth-child(5) { animation-delay: 0.32s; }
+.login-box { animation: enter-3d 0.75s 0.15s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; transition: transform 0.18s ease-out; }
+.login-box::before { animation: edge-light 3.5s ease-in-out infinite; }
+.login-box.refused { animation: refused 0.42s ease-in-out; }
+
+/* "Motion: off" (also the start choice when the device asks for less movement) */
+html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="off"] *::after { animation: none !important; transition: none !important; }

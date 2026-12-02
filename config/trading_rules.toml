@@ -1,0 +1,23 @@
+# ENTRY, RETRY AND EXIT RULES  (approved 28 Nov 2026)
+# Read and checked by shared/settings.py; no trading code acts on it yet. Detailed strategy rules will be kept with each strategy.
+
+mode = "paper"                             # real trading needs the approval steps in the architecture
+delivery = "suggestions_only"              # approved 28 Nov 2026: the tool suggests, you place trades yourself; automatic orders come later
+first_segment = "intraday_stocks"          # buy and short; index option buying comes later
+
+[entries]
+default_order = "limit"
+urgent_order = "price_capped"              # only for a tested setup
+retries_after_missed_entry = 1             # only if all seven retry checks pass
+trade_when_market_unclear = false
+
+[exits]
+move_stop_only_to_reduce_risk = true
+reenter_same_stock_after_stop_same_day = false
+warn_at_fraction_of_planned_loss = 0.5
+news_exit_needs_price_confirmation = true  # the stop-loss never waits for this
+
+[watch_lists]
+universe = "NIFTY_200"
+max_positive_news_stocks = 5
+max_negative_news_stocks = 5

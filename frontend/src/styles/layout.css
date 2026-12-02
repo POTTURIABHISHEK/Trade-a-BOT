@@ -1,0 +1,76 @@
+/* layout.css : where things sit: background, side menu, top bar, login page, 3D page. */
+.background { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
+  background:
+    radial-gradient(1100px 620px at 78% -8%, rgba(48, 92, 190, 0.28), transparent 70%),
+    radial-gradient(900px 560px at -6% 108%, rgba(20, 120, 130, 0.2), transparent 70%),
+    var(--bg); }
+.backdrop-canvas, .backdrop-canvas canvas { width: 100%; height: 100%; display: block; }
+.background.quiet .backdrop-canvas { opacity: 0.34; mask-image: linear-gradient(transparent 28%, #000 85%); }
+html:has(.background) { background: transparent; }
+body { background: var(--bg); }
+body:has(.background) { background: transparent; }
+.centre { min-height: 100vh; display: flex; flex-direction: column; gap: 16px; align-items: center; justify-content: center; margin: 0; padding: 16px; text-align: center; }
+
+.shell { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100vh; }
+.sidebar { position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; padding: 20px 14px; background: rgba(9, 13, 22, 0.86); border-right: 1px solid var(--line); backdrop-filter: blur(14px); }
+.brand { display: flex; align-items: center; gap: 11px; padding: 0 6px 22px; }
+.brand span span, .app-name, .app-sub { display: block; }
+.app-name { font-weight: 650; letter-spacing: -0.01em; white-space: nowrap; }
+.app-sub { font-size: 0.72rem; color: var(--soft); letter-spacing: 0.06em; text-transform: uppercase; }
+nav { display: flex; flex-direction: column; gap: 3px; }
+nav a { position: relative; display: flex; align-items: center; gap: 11px; padding: 10px 12px; border-radius: 9px; color: var(--soft); text-decoration: none; font-weight: 500; }
+nav a:hover { color: var(--text); background: rgba(148, 170, 214, 0.07); }
+nav a[aria-current="page"] { color: var(--text); background: var(--accent-soft); }
+nav a[aria-current="page"]::before { content: ""; position: absolute; left: -14px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
+.count { margin-left: auto; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--stop); color: #fff; font-size: 0.72rem; font-weight: 700; text-align: center; }
+.side-buttons { margin-top: auto; display: flex; flex-direction: column; gap: 6px; padding-top: 14px; border-top: 1px solid var(--line); }
+
+.content { min-width: 0; width: 100%; max-width: 1180px; margin: 0 auto; padding: 0 28px; }
+main { padding-bottom: 56px; }
+.topbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.chips-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.example-picker { flex-direction: row; align-items: center; gap: 8px; margin: 0; color: var(--soft); font-size: 0.8rem; }
+
+.login-page { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(320px, 400px); gap: 56px; align-items: center; max-width: 1060px; margin: 0 auto; padding: 32px 28px; perspective: 1200px; }
+.login-intro h2 { font-size: clamp(2.1rem, 5vw, 3.35rem); line-height: 1.06; letter-spacing: -0.035em; text-transform: none; font-weight: 650; margin: 8px 0 16px;
+  background: linear-gradient(100deg, #ffffff 20%, #9fc4ff 65%, #6fe3d6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.login-intro p { max-width: 44ch; color: #b7c2d8; font-size: 1.02rem; }
+.login-intro .eyebrow { margin: 26px 0 0; color: var(--accent); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; }
+.login-intro ul { list-style: none; padding: 0; margin: 26px 0 0; border-top: 1px solid var(--line); max-width: 380px; }
+.login-intro li { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); color: #c9d3e6; }
+.login-intro li::before { content: ""; width: 6px; height: 6px; transform: rotate(45deg); background: #5eead4; box-shadow: 0 0 10px #5eead4; }
+
+.architecture { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 14px; align-items: start; }
+.stage { position: relative; height: clamp(440px, 70vh, 660px); border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line-strong); box-shadow: var(--shadow);
+  background: radial-gradient(120% 90% at 50% 38%, #12203b, #070b13 70%); }
+.stage > .warnings, .loading { margin: 20px; }
+.stage-help { position: absolute; left: 14px; bottom: 6px; margin: 0; padding: 3px 10px; border-radius: 6px; font-size: 0.75rem; color: var(--soft); background: rgba(7, 11, 19, 0.7); pointer-events: none; }
+
+@media (max-width: 1020px) {
+  .architecture { grid-template-columns: minmax(0, 1fr); }
+  .stage { height: clamp(400px, 64vh, 560px); }
+}
+@media (max-width: 880px) {
+  .shell { display: block; }
+  .sidebar { position: static; height: auto; display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 12px 16px 0; border-right: 0; background: transparent; backdrop-filter: none; }
+  .brand { padding: 0; }
+  .side-buttons { grid-column: 2; grid-row: 1; flex-direction: row; margin: 0; padding: 0; border: 0; }
+  .side-buttons span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* on a phone the menu is a bar along the bottom */
+  nav { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(68px, 1fr); overflow-x: auto; gap: 0; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); background: rgba(9, 13, 22, 0.96); border-top: 1px solid var(--line-strong); }
+  nav a { flex-direction: column; gap: 3px; padding: 6px 1px; font-size: 0.64rem; text-align: center; line-height: 1.2; }
+  nav a[aria-current="page"]::before { left: 22%; right: 22%; top: -5px; bottom: auto; width: auto; height: 2px; }
+  .count { position: absolute; top: 0; right: 8px; margin: 0; }
+  .content { padding: 0 16px; }
+  main { padding-bottom: 104px; }
+  .login-page { grid-template-columns: minmax(0, 1fr); gap: 22px; max-width: 440px; padding: 24px 16px; align-content: center; }
+  .login-intro { text-align: center; }
+  .login-intro .eyebrow { margin-top: 12px; }
+  .login-intro h2 { font-size: 2rem; margin-bottom: 4px; }
+  .login-intro p:not(.eyebrow), .login-intro ul { display: none; }
+}
+/* a phone has no room for every name: show the chosen one; the list below has them all */
+@media (max-width: 600px) {
+  .scene-label:not(.picked) { display: none; }
+  .stage { height: 380px; }
+}

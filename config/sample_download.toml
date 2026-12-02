@@ -1,0 +1,11 @@
+# SAMPLE DOWNLOAD: which 1-minute history to fetch first and check (used by both sample download tools)
+# These five stocks test the DATA. They are not trade choices.
+
+first_day = "2026-09-01"
+last_day = "2026-11-27"
+candle_minutes = 1
+price_tolerance_percent = 0.5      # a day is listed when open, high or low differs from NSE by more (proposed)
+
+# Three large, busy stocks, plus two that had a very large one-day price drop in the NSE files in this period.
+# The two show whether the provider adjusts older prices after such a drop. The cause of the drops is not confirmed.
+stocks = ["RELIANCE", "HDFCBANK", "INFY", "CONCORDBIO", "JSWDULUX"]

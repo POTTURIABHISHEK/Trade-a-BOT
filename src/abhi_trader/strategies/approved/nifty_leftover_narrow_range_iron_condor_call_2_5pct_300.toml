@@ -1,0 +1,67 @@
+# HALF of a NIFTY IRON CONDOR (put spread 1.5% below + call spread 2.5% above, 300-point wings, nearest weekly
+# expiry) on a NARROW-RANGE day (high - low under 0.8% of the previous close at 15:05) when NO other situation card
+# gives a trade today (a leftover day). This card is the call side; the other half is
+# nifty_leftover_narrow_range_iron_condor_put_1_5pct_300. BOTH halves or none
+# (tools/situation_check.py PAIRS). Does not use the in-day call.
+# Added 2 Dec 2026 from tools/situation_search7.py round 29a (docs/CLIMATE_TEST_PLAN.md, docs/CLIMATE_TEST_RESULT.md):
+# chosen on development with REAL prices 2022-2024, then clear ONCE on real prices 2025 - Nov 2026 (the whole condor).
+# STATUS "tested": NOT approved. Largest possible loss of the condor: 300 x 65 - both credits (one side can lose).
+# Luck check (reported only): 57% of random same-size 2025-26 day sets earned as much (weak: thin edge).
+# Changing anything below (except status and approval) changes the fingerprint, so an approval would be lost.
+
+name = "nifty_leftover_narrow_range_iron_condor_call_2_5pct_300"
+version = "1"
+status = "tested"
+source = "tools/situation_search7.py --c: leftover narrow range (under 0.8%), iron condor put 1.5% below call 2.5% above, 300 pt wings, next expiry (call half)"
+direction = "sell_call"
+rank = 21
+use_from = 15:00:00
+use_until = 15:25:00
+suggestion_lives_seconds = 600
+approved_by_owner = false
+approved_fingerprint = ""
+
+[[required]]
+fact = "market.range_percent"          # a narrow day so far
+test = "<"
+value = 0.8
+
+[[required]]
+fact = "market.no_other_situation_trades"   # leftover day: no other situation card fits
+test = "=="
+value = true
+
+[[required]]
+fact = "option.max_loss"               # loss capped by design
+test = "<="
+value = 31500.0
+
+[[block_if]]
+fact = "market.days_to_expiry"
+test = ">"
+value = 7
+
+[[block_if]]
+fact = "market.today_is_expiry"        # no entry on an expiry day (skipped in the tests)
+test = "=="
+value = true
+
+[plan]
+entry_price_fact = "index.nifty_price"
+stop_price_fact = "none: held to expiry, loss capped by the bought call"
+maximum_entry_distance_percent = 0.5
+exit_rule = "hold to the nearest weekly expiry; settles at NIFTY's closing value that day"
+
+[option]
+underlying = "NIFTY"
+strike_above_percent = 2.5
+protection_points = 300
+expiry = "nearest_weekly"
+hold = "to_expiry"
+lot_size = 65
+
+[evidence]
+similar_trades = 31                    # development 2022-2024, REAL prices, whole condor: 100% won, Rs +7,209
+versions_tried = 213                   # round 28 grid, one choice per situation
+report = "docs/CLIMATE_TEST_RESULT.md" # 2025 - Nov 2026 once, REAL prices, whole condor: 25 trades, 96.0% won, Rs +5,340 (2 pts +3,370), PF 3.60, worst -2,057
+real_price_clear = true

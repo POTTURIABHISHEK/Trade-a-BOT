@@ -1,0 +1,53 @@
+# NIFTY naked put sell, 1% below, held to expiry, on a bullish in-day call.
+# Added 1 Dec 2026 from tools/situation_loop.py (docs/SITUATIONS_REAL_PLAN.md, docs/SITUATIONS_REAL_RESULT.md): chosen on
+# development (Apr 2023-2024) with REAL end-of-day option prices, then clear once on 2025-26 with real prices.
+# STATUS "tested": NOT approved. Entry near the close (15:00-15:25) after a bullish in-day call; no entry on an expiry day.
+# No loss limit: worst 2025-26 trade Rs -39,317. Margin far above Rs 60,000.
+# Changing anything below (except status and approval) changes the fingerprint, so an approval would be lost.
+
+name = "nifty_put_sell_1pct"
+version = "1"
+status = "tested"
+source = "tools/situation_loop.py, family P1: naked put 1.0% below, expiry day: skip, all"
+direction = "sell_put"
+rank = 2
+use_from = 15:00:00
+use_until = 15:25:00
+suggestion_lives_seconds = 600
+approved_by_owner = false
+approved_fingerprint = ""
+
+[[required]]
+fact = "market.in_day_call"
+test = "=="
+value = "bullish"
+
+[[block_if]]
+fact = "market.days_to_expiry"
+test = ">"
+value = 7
+
+[[block_if]]
+fact = "market.today_is_expiry"        # no entry on an expiry day (skipped in the real-price tests)
+test = "=="
+value = true
+
+[plan]
+entry_price_fact = "index.nifty_price"
+stop_price_fact = "none: held to expiry"
+maximum_entry_distance_percent = 0.5
+exit_rule = "hold to the nearest weekly NIFTY expiry after today; settles at NIFTY's closing value that day"
+
+[option]
+underlying = "NIFTY"
+strike_below_percent = 1.0
+protection_points = 0
+expiry = "nearest_weekly"
+hold = "to_expiry"
+lot_size = 65
+
+[evidence]
+similar_trades = 111                   # development Apr 2023-Dec 2024, real prices: 95% won, Rs +134,384
+versions_tried = 80
+report = "docs/SITUATIONS_REAL_RESULT.md"   # 2025-26 once, real prices: 125 trades, 91.2% won, Rs +132,779 (2 pts +124,666), PF 1.76, worst -39,317
+real_price_clear = true

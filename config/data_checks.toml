@@ -1,0 +1,16 @@
+# DATA CHECK LIMITS: when data is too old, missing or strange to trade on
+# PROPOSED 28 Nov 2026: these numbers are starting values. They are NOT approved or tested.
+# Read and checked by shared/settings.py; no trading code acts on them yet.
+
+[candles]
+minimum_history_candles = 60               # fewer than this: block
+intraday_late_allowance_seconds = 90       # how late the newest finished candle may be
+flag_daily_move_percent = 20.0             # a bigger close-to-close move needs a split/bonus check
+flag_intraday_move_percent = 10.0
+
+[live_quotes]
+max_age_seconds = 5                        # since the exchange's last update for this stock
+max_buy_sell_gap_percent = 0.5             # a wider gap means it is hard to trade fairly
+
+[two_sources]
+max_price_difference_percent = 1.0         # a bigger difference: block
