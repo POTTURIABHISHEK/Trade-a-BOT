@@ -51,9 +51,6 @@ services:
       AUTO_IPO_REFRESH: "1"               # 0 = off
       AUTO_PAPER: "1"                     # 0 = off
       AUTO_LIVE_PAPER: "1"                # 0 = off (runs live_paper_day --auto on weekday mornings using KOTAK_CONSUMER_KEY)
-      # Tailscale (deploy/README.md section 8): the private name(s) the dashboard may be opened by, comma separated,
-      # e.g. abhi-trader.tail1234.ts.net. Put ALLOWED_HOSTS=... in .env (compose reads it from there). Empty = SSH tunnel only.
-      ALLOWED_HOSTS: "${ALLOWED_HOSTS:-}"
 
   paper-day:
     <<: *trader

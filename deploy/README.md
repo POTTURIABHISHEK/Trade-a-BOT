@@ -109,35 +109,6 @@ docker compose run --rm paper-day          # preflight, then: type yes, paste th
 # leave it running: Ctrl+B then D (detach). It finishes by itself at about 15:47.
 ```
 
-## 8. Open it from other laptops and phones: Tailscale (free, no domain, no public port)
-
-Tailscale makes a private network of your own devices. The server joins it, and `tailscale serve` forwards
-`https://abhi-trader.<tailnet>.ts.net` to the dashboard on `127.0.0.1:8891`. Only devices signed in to YOUR Tailscale
-account can reach it. Nothing is opened in the AWS security group (keep: SSH 22 from your IP only; never 8891, 80, 443).
-The SSH tunnel in section 6 keeps working.
-
-1. Once, in a browser: create a free account at https://login.tailscale.com (Google / Microsoft / GitHub sign-in),
-   then open https://login.tailscale.com/admin/dns and switch on **HTTPS Certificates**.
-2. On the server (after `git pull`):
-   ```bash
-   cd ~/Trade-a-BOT
-   git pull
-   bash deploy/aws/setup_tailscale.sh      # prints a sign-in link: open it on your PC, sign in; the script does the rest
-   ```
-   It ends with the address, like `https://abhi-trader.tail1234.ts.net/`, and recreates the dashboard.
-3. In https://login.tailscale.com/admin/machines: server's `...` menu -> **Disable key expiry** (else it drops off
-   after 180 days).
-4. On each laptop / phone: install Tailscale (https://tailscale.com/download), sign in with the SAME account, then
-   open the address from step 2 and log in with the `.env` password.
-
-Check on the server: `sudo tailscale status`, `sudo tailscale serve status`, `docker compose logs --tail 5 dashboard`
-(it prints `Extra allowed host names (Tailscale): ...`).
-Remove a device: https://login.tailscale.com/admin/machines -> its menu -> Delete. Turn it all off:
-`sudo tailscale serve reset`, delete the `ALLOWED_HOSTS` line in `.env`, `docker compose up -d --force-recreate dashboard`.
-Safety: the dashboard still answers only to `127.0.0.1:8891`, `localhost:8891` and the names in `ALLOWED_HOSTS`;
-any other name gets "Refused" (403). Login is still a password only (no authenticator yet): do not share the
-tailnet with other people, and do not turn on Tailscale Funnel (it would publish the dashboard to the internet).
-
 ## Everyday commands (on the server, in ~/Trade-a-BOT)
 
 | Task | Command |
