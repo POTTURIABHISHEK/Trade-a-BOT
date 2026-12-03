@@ -59,7 +59,7 @@ export interface IpoScore {
   unknownRedFlags: string[];
   pros: string[];
   cons: string[];
-  scoredBy: string; // "Owner (with Claude)", "ChatGPT draft (model)", "Code rules (...)" or "Not scored yet"
+  scoredBy: string; // "Owner (with Claude)", "Gemini draft (model)", "Code rules (...)" or "Not scored yet"
   pageStrengths: string[];
   pageRisks: string[];
   cardSubscription: string;

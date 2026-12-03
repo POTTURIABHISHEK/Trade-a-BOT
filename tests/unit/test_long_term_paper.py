@@ -91,6 +91,18 @@ def test_stop_switch_blocks_new_buys_but_not_sells(monkeypatch):
     assert not any(r["action"] == "BUY" for r in rows) and all(s["pos"] is None for s in stopped_state["slots"])
 
 
+def test_gemini_veto_skips_a_share_and_takes_the_next(monkeypatch):
+    monkeypatch.setattr(pl, "candidates", fake_candidates)
+    m = market()
+    plain = pl.run(pl.new_state(), m)
+    first = next(r["share"] for r in plain if r["action"] == "BUY")
+    st = pl.new_state()
+    rows = pl.run(st, m, veto=lambda share, day: "Gemini news veto: test" if share == first else None)
+    bought = [r["share"] for r in rows if r["action"] == "BUY"]
+    assert first not in bought and len(bought) == len([r for r in plain if r["action"] == "BUY"])
+    assert st["newsSkips"][0]["share"] == first
+
+
 def test_a_rerun_after_a_crash_does_not_book_twice(tmp_path, monkeypatch):
     monkeypatch.setattr(pl, "candidates", fake_candidates)
     rows = pl.run(pl.new_state(), market())

@@ -274,7 +274,7 @@ LIVE_FIELDS = ("company", "board", "status", "open_date", "close_date", "listing
 
 
 def merge_auto(card: dict, auto: dict) -> tuple:
-    """The owner's (or ChatGPT's) card keeps every score it has; code-rule scores fill only the gaps. Red flags
+    """The owner's (or Gemini's) card keeps every score it has; code-rule scores fill only the gaps. Red flags
     found by the code are added. The page's strengths, risks and subscription are added for reading."""
     scores = dict(card.get("scores", {})) if isinstance(card.get("scores"), dict) else {}
     filled = 0
@@ -288,7 +288,7 @@ def merge_auto(card: dict, auto: dict) -> tuple:
 
 
 def load_all(base: Path = IPO_DATA) -> dict:
-    """Every IPO in the live list, plus every folder with a card. The owner's scorecard.toml wins over a ChatGPT
+    """Every IPO in the live list, plus every folder with a card. The owner's scorecard.toml wins over a Gemini
     draft (ai_scorecard.json); the live list's dates and status win over both, being the newest."""
     ratings, problems = [], []
     live = _read_json(base / "live_list.json") or {}
@@ -307,7 +307,7 @@ def load_all(base: Path = IPO_DATA) -> dict:
         if card is None:
             draft = _read_json(base / name / "ai_scorecard.json")
             if isinstance(draft, dict):
-                card, scored_by = draft, str(draft.get("scored_by", "ChatGPT draft"))
+                card, scored_by = draft, str(draft.get("scored_by", "Gemini draft"))
         now_live = live_ipos.get(name)
         auto = _read_json(base / name / "auto_scorecard.json") if now_live else None
         if isinstance(auto, dict):

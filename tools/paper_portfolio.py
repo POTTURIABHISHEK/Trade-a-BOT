@@ -135,8 +135,16 @@ def rule_breach(places, new: list, today: date, stopped, month: float):
     return None
 
 
-def take(places, saved: list, now: datetime) -> list:
-    """Decides and saves today's portfolio entries. Returns the saved rows (taken and skipped)."""
+def side_of(new: list) -> str:
+    """What the trade needs from NIFTY: a sold put spread 'up', a sold call spread 'down', a condor (both) 'range'."""
+    kinds = {r["kind"] for r in new}
+    return "range" if kinds == {"PE", "CE"} else "down" if kinds == {"CE"} else "up"
+
+
+def take(places, saved: list, now: datetime, news_veto=None) -> list:
+    """Decides and saves today's portfolio entries. Returns the saved rows (taken and skipped). news_veto(side) is
+    the Gemini news check (src/abhi_trader/news/analyse_news.py): a reason to BLOCK a new entry, or None. It can only
+    remove a trade, never add one."""
     held = open_rows(places, now.date())
     stopped, month = stop_reason(places), month_result(places, now.date())
     out = []
@@ -144,7 +152,7 @@ def take(places, saved: list, now: datetime) -> list:
         new = [{**r, "trade": letter} for r in rows]
         need = capital(held + new)
         live_prices = all(r["price_source"] == LIVE for r in new)
-        breach = rule_breach(places, new, now.date(), stopped, month)
+        breach = rule_breach(places, new, now.date(), stopped, month) or (news_veto and news_veto(side_of(new)))
         ok = need <= CAPITAL and live_prices and breach is None
         reason = ("" if ok else breach if breach
                   else "no live bid / ask with a full lot for every leg: a real order could not be placed"

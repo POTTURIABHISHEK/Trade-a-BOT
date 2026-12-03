@@ -16,7 +16,7 @@ import csv
 import json
 import sys
 import warnings
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
@@ -27,6 +27,7 @@ import strategy_search as ss                   # noqa: E402
 from abhi_trader.orchestrator.stop_control import StopControl   # noqa: E402
 from abhi_trader.shared.clock import Clock      # noqa: E402
 
+INDIA = timezone(timedelta(hours=5, minutes=30))
 START = date(2026, 11, 30)                     # first buys at this month-end close (plan section 13)
 CAPITAL = 100_000.0
 SLOTS, HOLD_MONTHS, MAX_SWING, COST = 10, 6, 0.60, 0.003
@@ -115,9 +116,10 @@ def stop_reason(root: Path = ss.b.ROOT):
     return StopControl(folder, Clock()).stopped_reason()
 
 
-def step(state: dict, m: dict, month_end: set, i: int, stopped=None) -> list:
+def step(state: dict, m: dict, month_end: set, i: int, stopped=None, veto=None) -> list:
     """Process one saved trading day i. Returns the ledger rows it made. With the Stop switch on (stopped = its
-    reason) held shares are still sold on time, but no new share is bought."""
+    reason) held shares are still sold on time, but no new share is bought. veto(share, day) is the Gemini news
+    check: a reason to SKIP buying that share (the next candidate is taken instead), or None. It can never buy."""
     c, seg, dates, names = m["close"], m["seg"], m["dates"], list(m["names"])
     day, rows = dates[i], []
     for k, slot in enumerate(state["slots"]):
@@ -140,6 +142,13 @@ def step(state: dict, m: dict, month_end: set, i: int, stopped=None) -> list:
         held = {s["pos"]["share"] for s in state["slots"] if s["pos"]}
         queue = [] if stopped else [j for j in candidates(m, i) if names[j] not in held]
         for k, slot in enumerate(state["slots"]):
+            while slot["pos"] is None and queue and veto is not None:
+                why = veto(str(names[queue[0]]), day)
+                if not why:
+                    break
+                state.setdefault("newsSkips", []).append({"day": day.isoformat(), "share": str(names[queue[0]]),
+                                                          "why": why})
+                queue.pop(0)
             if slot["pos"] is None and queue:
                 j = queue.pop(0)
                 slot["money"] *= 1 - COST
@@ -153,7 +162,7 @@ def step(state: dict, m: dict, month_end: set, i: int, stopped=None) -> list:
     return rows
 
 
-def run(state: dict, m: dict, stopped=None) -> list:
+def run(state: dict, m: dict, stopped=None, veto=None) -> list:
     """Every saved day after processed_through. Returns new ledger rows. The newest saved day waits for the next
     run: it can only be called a month-end once the following trading day is saved."""
     done = date.fromisoformat(state["processed_through"]) if state["processed_through"] else None
@@ -166,7 +175,7 @@ def run(state: dict, m: dict, stopped=None) -> list:
             continue
         if state["nifty_start"] is None and not (i in month_end and d >= START):
             continue                               # nothing is held before the first buys
-        rows += step(state, m, month_end, i, stopped)
+        rows += step(state, m, month_end, i, stopped, veto)
     return rows
 
 
@@ -273,6 +282,20 @@ def newest_daily_file(folder: Path = NSE_DAILY):
     return datetime.strptime(days[-1], "%Y%m%d").date() if days else None
 
 
+def news_veto(share: str, day: date, now: datetime | None = None, check=None):
+    """Gemini news veto for a buy (src/abhi_trader/news/analyse_news.py). Only for a buy made in the last 7 days
+    (news is checked as of now, so an older day being caught up is not judged by later news). Gemini is asked only
+    when a saved headline about the share names a serious event."""
+    from abhi_trader.news import analyse_news as news_ai
+    now = now or datetime.now(INDIA)
+    if (now.date() - day).days > 7:
+        return None
+    result = (check or news_ai.share_check)(share, now)
+    if result["state"] != "no trigger":
+        print(news_ai.explain(result))
+    return news_ai.veto(result, "up")
+
+
 def main() -> int:
     warnings.filterwarnings("ignore", category=RuntimeWarning)
     newest = newest_daily_file()
@@ -285,7 +308,7 @@ def main() -> int:
     stopped = stop_reason()
     if stopped:
         print(f"The Stop switch is ON ({stopped}): held shares are sold on time, no new share is bought.")
-    rows = run(state, m, stopped)
+    rows = run(state, m, stopped, news_veto)
     append_rows(rows)
     save_state(state)
     sm = summary(state, read_rows(), m)

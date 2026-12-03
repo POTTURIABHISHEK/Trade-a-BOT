@@ -1,9 +1,12 @@
-# AI SETTINGS  (approved 28 Nov 2026)
-# Read and checked by shared/settings.py; no trading code acts on it yet. NEVER put an API key in this file or any file in this folder.
+# AI SETTINGS  (approved 28 Nov 2026; provider changed to Google Gemini by the owner on 3 Dec 2026)
+# Read by shared/settings.py and src/abhi_trader/ai/gemini_gateway.py. NEVER put an API key in this file or any
+# file in this folder: the key goes in the .env file as GEMINI_API_KEY=...
+# Gemini is used ONLY for (1) news and (2) complex cases where a decision is needed. It may BLOCK a new paper entry
+# (veto); it can never create a trade. Sources: config/authorised_sources.toml only.
 
-provider = "openai"
-model = ""                                 # chosen after testing at stage 7
-backup_provider = ""                       # none: if OpenAI fails, entries that need AI stop
+provider = "gemini"
+model = "gemini-3.5-flash-lite"            # checked on this key 3 Dec 2026
+backup_provider = ""                       # none: if Gemini fails, nothing is vetoed and the tested price rules decide
 deadline_seconds = 20                      # includes any retry; exits never wait
 warn_at_requests_per_day = 20
 stop_at_requests_per_day = 50              # catches a fault that keeps calling; open positions get priority

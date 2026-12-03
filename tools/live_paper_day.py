@@ -46,6 +46,7 @@ import news_check                                                            # n
 import news_stocks                                                           # noqa: E402
 import situation_check as sc                                                 # noqa: E402
 from abhi_trader.sources import kotak_history as kotak                      # noqa: E402
+from abhi_trader.news import analyse_news as news_ai                         # noqa: E402
 from abhi_trader.sources.market_history import SourceError                  # noqa: E402
 
 INDEX, VIX = "nse_cm|Nifty 50", "nse_cm|INDIA VIX"
@@ -538,7 +539,10 @@ def run_day(key, places, *, send=kotak.send_over_https, nse_send=kotak.send_over
         result["saved"] = sc.record(places, results, call_row, n["ltp"], v["ltp"], nxt, now)
         result["watch"] = sc.record(places, watch, call_row, n["ltp"], v["ltp"], nxt, now, status="watch")
         say(sc.explain(results, result["saved"], call, watch, result["watch"]))
-        result["portfolio"] = pp.take(places, result["saved"], now)          # the round-W1 system, paper only
+        checked = news_ai.market_check(now, headlines=news_check.store(places), folder=news_check.folder(places))
+        say(news_ai.explain(checked))                                       # Gemini is asked only on a trigger
+        result["portfolio"] = pp.take(places, result["saved"], now,         # the round-W1 system, paper only
+                                      news_veto=lambda side: news_ai.veto(checked, side))
         say(pp.explain(result["portfolio"], places, today))
 
     sleep_until(datetime.combine(today, CLOSE_AT, live.INDIA), clock, sleep)

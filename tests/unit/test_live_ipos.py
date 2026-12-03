@@ -1,4 +1,4 @@
-"""Checks the live IPO refresh with a pretend ChatGPT. OpenAI is never contacted."""
+"""Checks the live IPO refresh with a pretend Gemini. Google is never contacted."""
 import io
 import json
 import sys
@@ -27,7 +27,7 @@ LIST = {"ipos": [
 
 def strong_card(flags=()):
     return {"summary": "Good company.", "red_flags": list(flags),
-            "scores": {k: {"score": most, "note": "n", "source": "RHP p.9"} for k, (_g, _l, most) in sc.METRICS.items()}}
+            "scores": {k: {"score": most, "note": "n", "source": "https://www.sebi.gov.in/rhp.pdf p.9"} for k, (_g, _l, most) in sc.METRICS.items()}}
 
 
 class Pretend:
@@ -55,12 +55,12 @@ def test_refresh_lists_scores_and_rates(tmp_path):
     assert set(by) == {"alpha_tech", "beta_foods"}
     alpha = by["alpha_tech"]
     assert (alpha["status"], alpha["rating"], alpha["decision"]) == ("Open", "Excellent", "APPLY")
-    assert alpha["scoredBy"].startswith("ChatGPT draft") and alpha["subscription"] == "3.1x overall"
+    assert alpha["scoredBy"].startswith("Gemini draft") and alpha["subscription"] == "3.1x overall"
     assert by["beta_foods"]["status"] == "Upcoming" and data["ipos"][0]["folder"] == "alpha_tech"
     assert data["refresh"]["state"] == "done" and len(ask.prompts) == 3
 
 
-def test_bad_scores_from_chatgpt_count_as_not_scored(tmp_path):
+def test_bad_scores_from_gemini_count_as_not_scored(tmp_path):
     card = strong_card(flags=["auditor_qualified", "invented_flag"])
     card["scores"]["roe"] = {"score": 99, "note": "x", "source": "y"}          # above the most
     card["scores"]["roce"] = {"score": 2, "note": "x", "source": ""}          # no source
@@ -102,25 +102,21 @@ def test_a_reply_not_in_the_format_fails_safely(tmp_path):
     assert json.loads((tmp_path / "ratings.json").read_text(encoding="utf-8"))["refresh"]["state"] == "failed"
 
 
-def test_openai_reply_is_read_and_the_key_stays_in_the_header():
-    sent = {}
-
-    class Reply(io.BytesIO):
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *a):
-            return False
-
-    def opener(request, timeout):
-        sent.update(url=request.full_url, auth=request.get_header("Authorization"), body=json.loads(request.data))
-        return Reply(json.dumps({"output": [{"type": "web_search_call"}, {"type": "message", "content": [
-            {"type": "output_text", "text": '{"ipos": []}'}]}]}).encode())
-
-    ask = live.openai_asker("sk-test", "test-model", 5, opener=opener)
-    assert ask("hello") == '{"ipos": []}'
-    assert sent["url"] == live.OPENAI_URL and sent["auth"] == "Bearer sk-test"
-    assert sent["body"]["tools"] == [{"type": "web_search"}] and "sk-test" not in json.dumps(sent["body"])
+def test_unauthorised_or_unsearched_sources_do_not_score(tmp_path):
+    card = strong_card()
+    card["scores"]["roe"] = {"score": 5, "note": "x", "source": "https://randomblog.example.com/gmp"}
+    card["scores"]["roce"] = {"score": 2, "note": "x", "source": "https://www.chittorgarh.com/ipo/x"}
+    live.refresh(tmp_path, Pretend(card), CFG, NOW, say=lambda *_: None)
+    saved = json.loads((tmp_path / "alpha_tech" / "ai_scorecard.json").read_text(encoding="utf-8"))
+    assert saved["scores"]["roe"]["source"] == "" and "not an authorised site" in saved["scores"]["roe"]["note"]
+    other_metric = next(k for k in sc.METRICS if k not in ("roe", "roce"))
+    assert saved["scores"]["roce"]["source"] == "" and saved["scores"][other_metric]["source"].startswith("https://")
+    searched = Pretend(card)
+    searched.searched = ["bseindia.com"]                    # Google read only BSE: a SEBI address was not read
+    other = tmp_path / "second"
+    live.refresh(other, searched, CFG, NOW, say=lambda *_: None)
+    again = json.loads((other / "alpha_tech" / "ai_scorecard.json").read_text(encoding="utf-8"))
+    assert all(v["source"] == "" for v in again["scores"].values())
 
 
 def test_settings_refuse_a_key(tmp_path):
@@ -134,4 +130,4 @@ def test_settings_refuse_a_key(tmp_path):
 def test_missing_key_says_what_to_do(tmp_path, monkeypatch):
     monkeypatch.setattr(live, "read_key", lambda *a: None)
     assert live.refresh(tmp_path, None, CFG, NOW, say=lambda *_: None) == 1
-    assert "OPENAI_API_KEY" in json.loads((tmp_path / "refresh_state.json").read_text(encoding="utf-8"))["message"]
+    assert "GEMINI_API_KEY" in json.loads((tmp_path / "refresh_state.json").read_text(encoding="utf-8"))["message"]

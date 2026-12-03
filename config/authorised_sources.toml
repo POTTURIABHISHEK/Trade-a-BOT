@@ -1,0 +1,36 @@
+# AUTHORISED SOURCES  (owner's choice, 3 Dec 2026: "official + major press")
+# Read by src/abhi_trader/news/check_authenticity.py. Gemini is told to use only these sites, and code throws away
+# any source it cites that is not on this list. A site matches its sub-sites too (nseindia.com covers
+# archives.nseindia.com). NEVER put an API key in this file.
+#
+# AUTHENTIC means: at least one OFFICIAL source, or at least TWO different PRESS outlets (docs/ARCHITECTURE.md).
+
+official = [
+    "nseindia.com",          # National Stock Exchange: filings, announcements, IPO data, subscription
+    "bseindia.com",          # Bombay Stock Exchange: filings, announcements, IPO data, subscription
+    "sebi.gov.in",           # SEBI: orders, offer documents (DRHP / RHP)
+    "rbi.org.in",            # Reserve Bank of India
+    "mca.gov.in",            # Ministry of Corporate Affairs
+    "pib.gov.in",            # Press Information Bureau (Government of India)
+    "gov.in",                # any other Government of India site
+    "nic.in",                # government sites hosted by NIC
+    "nsdl.co.in",            # depositories
+    "cdslindia.com",
+    "kfintech.com",          # IPO registrars (allotment, basis of allotment)
+    "in.mpms.mufg.com",      # MUFG Intime (formerly Link Intime)
+    "linkintime.co.in",
+    "bigshareonline.com",
+    "skylinerta.com",
+    "cameoindia.com",
+    "purvashare.com",
+    "maashitla.com",
+]
+
+press = [
+    "economictimes.indiatimes.com",
+    "livemint.com",
+    "business-standard.com",
+    "thehindubusinessline.com",
+    "ndtvprofit.com",
+    "reuters.com",
+]

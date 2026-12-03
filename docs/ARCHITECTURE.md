@@ -12,7 +12,7 @@ A private tool, used only by its owner, that analyses, decides, places trades an
 |---|---|
 | Hosting | AWS Mumbai: server and storage. Supabase is not used |
 | Broker | Kotak |
-| AI at run time | OpenAI only, through an API key. Claude is used for coding and upgrades, not inside the tool |
+| AI at run time | Google Gemini only (owner, 3 Dec 2026; OpenAI removed), through an API key, for news and complex decisions, only on a high-impact trigger and only from authorised sources. It can block a new entry, never make one. Claude is used for coding and upgrades, not inside the tool |
 | Control | Phone-friendly private dashboard with authenticator login |
 | Capital | Rs 60,000, shared; no borrowed buying power at first |
 | First segments | Intraday stocks (buy and short), then index option buying. Others later |
@@ -278,12 +278,14 @@ Big players usually cannot be identified live. Volume, large trades, waiting ord
 - News text is untrusted: it may contain text meant to steer the AI. The AI gets no order, account or settings tools.
 - A cited source must be one that was supplied. Refused, cut-off or badly formed answers count as no answer.
 - **Deadline 20 seconds**, including any retry. Exits never wait.
-- **No backup AI.** If OpenAI fails, entries that need it stop.
+- **No backup AI.** If Gemini fails, nothing is vetoed: the tested price rules decide (Gemini only ever blocks, so no entry needs it).
+- **Authorised sources only** (`config/authorised_sources.toml`): a cited page must be on the list and must have been read by Google Search; authentic = one official source or two different press outlets, decided by code.
+- **Veto only (owner, 3 Dec 2026):** an authentic, high-impact event against a new entry blocks it (F&O paper trades, long-term buys). Gemini never creates, enlarges or keeps a trade.
 - Reuse a recent answer only if no newer news arrived.
 
-**Volume and cost:** about 20 requests a day or fewer is expected. **(proposed)** Warn at 20; stop at 50 to catch a runaway loop; keep priority for open positions. Set a spending limit in the OpenAI account too. No monthly money limit has been fixed, and cost is not yet estimated.
+**Volume and cost:** about 20 requests a day or fewer is expected. **(proposed)** Warn at 20; stop at 50 to catch a runaway loop; keep priority for open positions. Set a spending limit in the Google AI Studio / Cloud billing account too. No monthly money limit has been fixed, and cost is not yet estimated.
 
-**Model:** chosen after testing current OpenAI models for accuracy, speed and cost. API use is billed separately from ChatGPT Pro.
+**Model:** `gemini-3.5-flash-lite` (owner, 3 Dec 2026), with Google Search grounding. Gemini API use is billed by Google.
 
 **After hours:** the Research Assistant may study difficult cases and suggest solutions. A suggestion becomes a rule only after testing and the owner's approval.
 
@@ -399,7 +401,7 @@ Abhi-AI-Trader/
     analysis/           calculate_indicators.py, detect_market_condition.py
     news/               watch_news.py, check_authenticity.py, news_triggers.py,
                         analyse_news.py
-    ai/                 openai_gateway.py, answer_formats.py, prompts/
+    ai/                 gemini_gateway.py, answer_formats.py, prompts/
     strategies/         strategy_registry.py, match_and_rank.py, approved/
     risk/               calculate_trade_size.py, check_limits.py, confidence_levels.py
     execution/          order_manager.py, kotak_orders.py, simulated_broker.py,
@@ -436,7 +438,7 @@ One stage at a time. The next starts only after the current one passes and the o
 | 4 | Technical analysis and market condition | Same input, same output; no future data |
 | 5 | Backtester, then strategy research | Costs and delay included; unused-data results reported honestly, including "no strategy passed" |
 | 6 | Risk, sizing, order manager, position guard, simulated broker | Limit, duplicate, partial-fill, double-exit and restart drills pass |
-| 7 | News watch, triggers, OpenAI analyst | Fixed format, 20-second limit, outage and manipulation tests pass |
+| 7 | News watch, triggers, Gemini analyst | Fixed format, 20-second limit, outage and manipulation tests pass |
 | 8 | Orchestrator, dashboard, alerts, reports | A full replay day runs unattended on this PC |
 | 9 | AWS deployment, outside monitor, **paper trading** | Security, restore, rollback and stop drills pass; paper meets targets set beforehand |
 | 10 | **Small real trades** | Broker and rule checks verified; owner's written approval |
@@ -463,5 +465,5 @@ Real-order sending is not built into a usable state before stage 6 testing, and 
 | Exact AWS server type and monthly cost | Before stage 9 |
 | Market condition definitions | Stage 4 |
 | Confidence levels, approval numbers, per-stock cap, flickering and warning definitions | Before testing in stage 5 |
-| OpenAI model, cost and money limit | Stage 7 |
+| Gemini cost and money limit (model chosen: gemini-3.5-flash-lite) | Stage 7 |
 | Paper and small-trade pass targets | Before stage 9 |

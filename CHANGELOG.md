@@ -12,6 +12,20 @@ baseline below lists by file date (not by line) what is new on 2 Dec 2026 and wh
 - Research tools write a plan in `docs/CLIMATE_TEST_PLAN.md` BEFORE the run, and a result doc after.
 - Never committed: `data/` (Kotak data is for personal use only), `.env` (dashboard password), any key.
 
+## 3 Dec 2026: Gemini replaces OpenAI; news veto on paper entries, authorised sources only
+
+- Owner: use only Gemini (`gemini-3.5-flash-lite`, key `GEMINI_API_KEY` in `.env`), remove OpenAI from the code, use
+  it for news and for decisions, from authorised data only, and only when there is high impact.
+- New `src/abhi_trader/ai/gemini_gateway.py` (Google Search, 20 s limit, 50 requests a day, key only in the header),
+  `config/authorised_sources.toml` (official: NSE, BSE, SEBI, RBI, MCA, PIB, gov.in, depositories, IPO registrars;
+  press: ET, Mint, Business Standard, BusinessLine, NDTV Profit, Reuters), `news/check_authenticity.py`,
+  `news/news_triggers.py` (free high-impact trigger), `news/analyse_news.py` and `ai/answer_formats.py`.
+- Veto only (owner's choice): an authentic, high-impact event against a new entry blocks it. F&O paper trades at 15:05
+  (`tools/paper_portfolio.py`, `tools/live_paper_day.py`) and long-term buys (`long_term/paper_long_term.py`: the next
+  candidate is bought instead). No trigger, or Gemini down: nothing blocked. Rules in `docs/NEWS_PLAN.md`.
+- Live IPO drafts (`ipo_analysis/live_ipos.py`) now use Gemini; a score whose source is not an authorised site that
+  Google really read counts as not scored. Screens say "Gemini draft". `openai_gateway.py` removed.
+
 ## 2 Dec 2026: every segment tested as deployed; business rules enforced
 
 - F&O paper portfolio now enforces the business rules on every trade, whatever a card says: 1 lot (65), most a

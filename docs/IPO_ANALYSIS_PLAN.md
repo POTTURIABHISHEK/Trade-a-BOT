@@ -98,27 +98,29 @@ as not scored.**
 **Not tested on past IPOs.** GMP is unofficial. The scores are judgements; the tool does not check them against the
 prospectus. The tool never applies.
 
-## 7. Live IPOs scored by ChatGPT (owner's decision, 2 Dec 2026)
+## 7. Live IPOs scored by Gemini (owner's decision, 2 Dec 2026; Gemini replaced ChatGPT on 3 Dec 2026)
 The owner wants the New IPOs panel to show live IPOs: which are open now, which open soon (pre-apply), each one's score
-and APPLY or AVOID. Claude is for building the tool; **ChatGPT (OpenAI API) is the AI inside it**, as
-`ARCHITECTURE.md` already says. This changes section 4 of `MARKET_SECTIONS_PLAN.md` ("AI decides nothing") for IPOs only.
+and APPLY or AVOID. Claude is for building the tool; **Gemini (Google Gemini API) is the AI inside it**, as
+`ARCHITECTURE.md` says. This changes section 4 of `MARKET_SECTIONS_PLAN.md` ("AI decides nothing") for IPOs only.
 
-- `ipo_analysis/live_ipos.py` asks ChatGPT, with web search, for open, coming (`days_ahead`) and just-closed IPOs, then
+- `ipo_analysis/live_ipos.py` asks Gemini, with Google Search on authorised sites only, for open, coming (`days_ahead`) and just-closed IPOs, then
   has it draft each one's 100-point scorecard with a note and source per score. Settings: `config/ipo_live.toml`.
-  The key goes in `.env` as `OPENAI_API_KEY=...`, never in a settings file.
-- ChatGPT's answer is untrusted: unknown fields are dropped, scores outside their limits or without a source count as
+  The key goes in `.env` as `GEMINI_API_KEY=...`, never in a settings file.
+- Gemini's answer is untrusted: unknown fields are dropped, scores outside their limits or without an authorised
+  source (`config/authorised_sources.toml`, really read by Google Search) count as
   not scored, unknown red-flag names are shown and not counted. Rating and decision are worked out by code (section 6).
-- Every ChatGPT card is labelled **"ChatGPT draft"** on the screen. A `scorecard.toml` made by the owner (or with
+- Every Gemini card is labelled **"Gemini draft"** on the screen. A `scorecard.toml` made by the owner (or with
   Claude) always wins and costs no request.
 - The dashboard refreshes when the saved list is older than `refresh_hours`, or when the owner presses **Refresh live
   IPOs**. Open IPOs are rescored after `rescore_open_hours` (subscription changes). Cost guards: at most
   `most_scored_per_refresh` drafts per refresh and `stop_at_requests_per_day` requests a day. Set a spending limit in
-  the OpenAI account too.
-- Sources: ChatGPT is asked to prefer NSE, BSE, SEBI and the RHP. The tool itself does not collect from those sites.
+  the Google billing account too.
+- Sources: Gemini may use only the authorised sites (NSE, BSE, SEBI and other official sites, the RHP, and the
+  listed major press). GMP is not on an authorised site, so it is left unscored. The tool itself does not collect from those sites.
   The facts can still be wrong: check the sources before applying. The tool never applies.
 
 ## 8. Live IPOs from saved ipoindex pages, scored by code (owner's decision, 2 Dec 2026)
-No OpenAI key could be bought, so section 7 is on hold (its code stays). The owner chose ipoindex.in as the source.
+No OpenAI key could be bought, so section 7 was put on hold (its code stays; since 3 Dec 2026 it runs on Gemini through **Refresh Live IPOs.bat**). The owner chose ipoindex.in as the source.
 **ipoindex's terms of use forbid automated scraping without their written permission**, so:
 - The owner saves the pages in Chrome (Ctrl+S, "Webpage, HTML Only") into `data/ipo/inbox`: the home page (all open
   and coming IPOs) and each IPO's own page. **Save IPO Pages.bat** opens both. Refresh on the New IPOs screen (or

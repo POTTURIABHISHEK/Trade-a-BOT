@@ -103,6 +103,19 @@ def test_no_new_trade_after_the_month_lost_20_percent(places, monkeypatch):
     assert row["decision"] == "skipped" and "reached the -20% limit" in row["reason"]
 
 
+def test_the_gemini_news_veto_blocks_only_against_the_trade(places):
+    saved = _one_saved(places)
+    [row] = pp.take(places, saved, trade.at(2, 15, 5), news_veto=lambda side: f"Gemini news veto ({side})")
+    assert row["decision"] == "skipped" and row["reason"].startswith("Gemini news veto")
+    [kept] = pp.take(places, saved, trade.at(3, 15, 5), news_veto=lambda side: None)
+    assert kept["decision"] == "taken"                                   # no veto: the tested rules decide
+
+
+def test_trade_sides_for_the_news_veto():
+    assert pp.side_of([{"kind": "PE"}]) == "up" and pp.side_of([{"kind": "CE"}]) == "down"
+    assert pp.side_of([{"kind": "PE"}, {"kind": "CE"}]) == "range"
+
+
 # ---------------------------------------------------------------- soak: many days in a row, as deployed
 def test_ten_trading_days_in_a_row_keep_every_business_rule(places):
     moves = [-1.2, 0.3, -0.4, 0.9, -0.2, 0.1, -1.5, 0.6, 0.2, -0.3]

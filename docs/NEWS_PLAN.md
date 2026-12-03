@@ -25,6 +25,19 @@ designed and show what it took and how it scored**, so we can see whether it wor
 As the owner asked, the news view is taken and shown every day and saved beside the day's call. **It does not change
 a day call or a situation** until the test below passes (owner's standing rule: never attach an unclear strategy).
 
+**Exception, the Gemini news veto (owner, 3 Dec 2026):** news may BLOCK a new paper entry, never make one.
+- Trigger (free, no AI): `src/abhi_trader/news/news_triggers.py`. Market: a relevant headline since the previous close
+  naming a high-impact event (crash, rate hike, war, tariff, SEBI order, ...) with strong wording (score +-0.5) or
+  from an official feed. Share: a headline about that share in 30 days naming a serious event (fraud, default, SEBI
+  order, auditor quits, pledge invoked, ...). **No trigger: Gemini is not asked, no cost, nothing blocked.**
+- On a trigger, `analyse_news.py` asks Gemini (`gemini-3.5-flash-lite`, Google Search) to check it on authorised
+  sites only (`config/authorised_sources.toml`). Code keeps only listed sources that Google really read, and marks an
+  event AUTHENTIC only with one official source or two different press outlets.
+- Veto: an AUTHENTIC, HIGH-impact event against the entry blocks it. F&O (Live Paper Day, 15:05): a sold put spread
+  is blocked by negative news, a sold call spread by positive news, a condor by either. Long term: the share is
+  skipped and the next candidate is bought (only for buys in the last 7 days). Gemini slow, down or garbled: nothing
+  is blocked. Every question and answer is saved in `data/news_live/gemini_checks.csv`.
+
 ## Test (does news help?)
 
 1. **History (GDELT):** a daily news tone for Indian market coverage, 2022-2026, from GDELT's public API (one request

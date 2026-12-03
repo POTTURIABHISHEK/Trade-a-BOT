@@ -140,7 +140,7 @@ function IpoCard({ ipo }: { ipo: IpoScore }) {
         <RatingBadges ipo={ipo} />
         <p className="note">
           Scored by: <strong>{ipo.scoredBy}</strong>
-          {ipo.scoredBy.startsWith("ChatGPT") &&
+          {ipo.scoredBy.startsWith("Gemini") &&
             " (an AI draft: check the sources before you apply)"}
         </p>
         {ipo.subscription && <p>Subscription: {ipo.subscription}</p>}

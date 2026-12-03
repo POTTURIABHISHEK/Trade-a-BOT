@@ -122,7 +122,7 @@ class TradingRules(_Strict):
 
 
 class AiSettings(_Strict):
-    provider: Literal["openai"]
+    provider: Literal["gemini"]
     model: str
     backup_provider: Literal[""]
     deadline_seconds: StrictInt = Field(gt=0, le=60)
