@@ -7,8 +7,9 @@ WHAT IT DOES : Serves the screens to this PC and answers their requests: log in,
 WHY NEEDED   : The password must be checked by Python, not by the browser.
 CHANGE IT    : when you want to add a request the screens can make.
 BUILD STAGE  : 8 (Controller, dashboard, reports)
-STATUS       : PARTLY BUILT (stage 8): answers this PC only, over plain HTTP. NOT built: HTTPS and
-               authenticator login. Do not open it to a network or put it online.
+STATUS       : PARTLY BUILT (stage 8): answers 127.0.0.1 only, over plain HTTP. The AWS server may also name extra
+               private addresses (allowed_hosts, e.g. its Tailscale name): only requests addressed to those names
+               are answered. NOT built: HTTPS of its own and authenticator login. Do not open it to the internet.
 
 The screen files themselves are served without login because the login page is part of them. They hold
 only made-up examples. Everything real needs a login.
@@ -29,6 +30,7 @@ ONLY_THIS_PC = "127.0.0.1"
 COOKIE = "abhi_ai_session"
 MOST_BODY_BYTES = 4096
 SYMBOL = re.compile(r"[A-Z0-9&_-]{1,30}")
+HOST_NAME = re.compile(r"[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?(:[0-9]{1,5})?")
 NOT_BUILT = "Long-term facts are not built yet. Double-click Build Long Term Facts, then try again."
 NO_PAPER = ("Long-term paper trading has not run yet. Press Run paper trading now (it also runs by itself every "
             "weekday evening).")
@@ -51,11 +53,15 @@ class Dashboard(ThreadingHTTPServer):
     daemon_threads = True
 
     def __init__(self, port: int, screens: Path, controls: Controls, logins: Logins, long_term: Path | None = None,
-                 ipo: Path | None = None, ipo_refresh=None, paper_run=None, bind: str = ONLY_THIS_PC, public_port: int | None = None):
+                 ipo: Path | None = None, ipo_refresh=None, paper_run=None, bind: str = ONLY_THIS_PC, public_port: int | None = None,
+                 allowed_hosts=()):
         # bind / public_port: only for the Docker dashboard (docker/serve_dashboard.py), whose port Docker publishes
         # on 127.0.0.1 of this PC only. Everywhere else the server listens on this PC only, as before.
+        # allowed_hosts: extra names a request may be addressed to, exactly as the browser sends them in the Host
+        # header (e.g. "abhi.tail1234.ts.net", or with a port). Only for the AWS server behind Tailscale.
         super().__init__((bind, port), Requests)
         self.public_port = public_port
+        self.extra_hosts = clean_hosts(allowed_hosts)
         self.screens, self.controls, self.logins = Path(screens).resolve(), controls, logins
         self.long_term = Path(long_term).resolve() if long_term else None     # made by long_term/build_long_term_facts.py
         self.ipo = Path(ipo).resolve() if ipo else None                       # made by ipo_analysis/ipo_scorecard.py
@@ -80,7 +86,25 @@ class Dashboard(ThreadingHTTPServer):
             super().handle_error(request, client_address)
 
     def own_names(self) -> set:
-        return {f"{name}:{self.public_port or self.server_port}" for name in (ONLY_THIS_PC, "localhost")}
+        return {f"{name}:{self.public_port or self.server_port}" for name in (ONLY_THIS_PC, "localhost")} | self.extra_hosts
+
+    def own_origins(self) -> set:
+        """Where a browser page that may POST comes from: this PC over http, the extra names over http or https."""
+        loopback = {f"http://{name}:{self.public_port or self.server_port}" for name in (ONLY_THIS_PC, "localhost")}
+        return loopback | {f"{scheme}://{host}" for host in self.extra_hosts for scheme in ("http", "https")}
+
+
+def clean_hosts(names) -> frozenset:
+    """Lower-cases and checks each extra host name; a wrong one stops the start rather than being ignored."""
+    found = set()
+    for name in names:
+        name = str(name).strip().lower()
+        if not name:
+            continue
+        if not HOST_NAME.fullmatch(name) or name.startswith("."):
+            raise ValueError(f"not a host name: {name!r} (use a name such as abhi.tail1234.ts.net, no * and no path)")
+        found.add(name)
+    return frozenset(found)
 
 
 class Requests(BaseHTTPRequestHandler):
@@ -116,7 +140,7 @@ class Requests(BaseHTTPRequestHandler):
 
     def _asked_for_this_pc(self) -> bool:
         """Stops another web site from reaching the tool by pointing its own name at this PC."""
-        return self.headers.get("Host", "") in self.server.own_names()
+        return self.headers.get("Host", "").lower() in self.server.own_names()
 
     def do_GET(self):
         if not self._asked_for_this_pc():
@@ -181,7 +205,7 @@ class Requests(BaseHTTPRequestHandler):
     def do_POST(self):
         origin = self.headers.get("Origin")
         if not self._asked_for_this_pc() or (origin is not None
-                                             and origin not in {f"http://{n}" for n in self.server.own_names()}):
+                                             and origin.lower() not in self.server.own_origins()):
             return self._refuse(HTTPStatus.FORBIDDEN, "Refused.")
         # a form on another web site cannot send this type without being blocked by the browser
         if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":

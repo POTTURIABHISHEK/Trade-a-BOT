@@ -12,6 +12,14 @@ baseline below lists by file date (not by line) what is new on 2 Dec 2026 and wh
 - Research tools write a plan in `docs/CLIMATE_TEST_PLAN.md` BEFORE the run, and a result doc after.
 - Never committed: `data/` (Kotak data is for personal use only), `.env` (dashboard password), any key.
 
+## 4 Dec 2026: private access from other devices with Tailscale
+
+- Owner: open the AWS dashboard from several laptops without a domain or a fee. `deploy/aws/setup_tailscale.sh` joins the
+  server to a free Tailscale network and runs `tailscale serve` to `127.0.0.1:8891`; nothing is opened in the AWS
+  security group. `Dashboard(allowed_hosts=...)` (`web_app.py`) now also answers to the names in `ALLOWED_HOSTS`
+  (compose.yaml / .env); every other name is still refused (403). Tests: `tests/security/test_dashboard_hosts.py`.
+  Steps: `deploy/README.md` section 8. Still no HTTPS of our own and no authenticator login.
+
 ## 4 Dec 2026: Docker files for AWS (paper only)
 
 - Owner: deploy on AWS with Docker, built fresh from the code. New `compose.yaml` (services `dashboard`, `paper-day`,

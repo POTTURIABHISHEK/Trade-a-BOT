@@ -110,10 +110,18 @@ def main() -> int:
     refresher = IpoRefresher() if switched_on("AUTO_IPO_REFRESH") else None
     paper = PaperRunner() if switched_on("AUTO_PAPER") else None
     live_paper = switched_on("AUTO_LIVE_PAPER")
-    server = Dashboard(PORT, screens, Controls(ROOT), Logins(ENV),
-                       long_term=ROOT / "data" / "long_term", ipo=ROOT / "data" / "ipo",
-                       ipo_refresh=refresher, paper_run=paper, bind="0.0.0.0", public_port=public_port)
+    # extra private names the dashboard answers to (Tailscale), from ALLOWED_HOSTS in compose.yaml / .env
+    try:
+        server = Dashboard(PORT, screens, Controls(ROOT), Logins(ENV),
+                           long_term=ROOT / "data" / "long_term", ipo=ROOT / "data" / "ipo",
+                           ipo_refresh=refresher, paper_run=paper, bind="0.0.0.0", public_port=public_port,
+                           allowed_hosts=os.environ.get("ALLOWED_HOSTS", "").split(","))
+    except ValueError as error:
+        print(f"ALLOWED_HOSTS is wrong: {error}", flush=True)
+        return 1
     signal.signal(signal.SIGTERM, stop_on_sigterm)
+    extra = ", ".join(sorted(server.extra_hosts)) or "none"
+    print(f"Extra allowed host names (Tailscale): {extra}", flush=True)
     print(f"ABHI AI Trader is running. Through the SSH tunnel open http://127.0.0.1:{public_port}/ "
           f"(IPO refresh {'on' if refresher else 'off'}, long-term paper trader {'on' if paper else 'off'}, "
           f"live paper day {'on' if live_paper else 'off'}).",
