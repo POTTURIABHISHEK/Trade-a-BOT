@@ -242,6 +242,11 @@ The owner: "do all the upgrades possible" with the Gemini key. Code: `ipo_analys
   and are compared with the issue price (top of the band). A verdict is frozen once its listing is found. The screen
   shows "How past verdicts did" with the average first-day gain of APPLY and AVOID verdicts. Shares listed only on
   BSE are not found.
+- **Safeguards (pre-deploy check, 3 Dec 2026)**: only one refresh runs at a time (`data/ipo/refresh.lock`; a lock
+  older than 30 minutes is taken over); a fault in the Gemini step or the track record never stops the refresh, and
+  any unexpected error marks the refresh failed instead of leaving the screen on "running"; a document Gemini fails
+  on is tried at most twice a day; a red flag's quote must also say the flag ("operating" for negative operating cash
+  flow); only plain https links from news or Gemini are shown as links.
 - Still not covered: official live subscription (the exchanges do not allow tools to read it), GMP (no official
   source), and a test of the limits on past IPOs (the track record builds the data for it, one IPO at a time).
 

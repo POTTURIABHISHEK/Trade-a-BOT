@@ -50,7 +50,7 @@ def headlines(company: str, now: datetime, send=news_feeds.send_get) -> list[dic
     for title, link, when in news_feeds.read_feed(body):
         if when is not None and now - when > timedelta(days=30):
             continue
-        if first_word not in title.lower():
+        if first_word not in title.lower() or not link.startswith("https://"):   # never a javascript: or other link
             continue
         tone, words = news_feeds.score(title)
         source = title.rsplit(" - ", 1)[1] if " - " in title else ""

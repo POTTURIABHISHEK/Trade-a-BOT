@@ -188,7 +188,7 @@ function IpoNewsList({ ipo }: { ipo: IpoScore }) {
       <ul className="news-list">
         {items.map((h) => (
           <li key={h.link || h.title}>
-            <a href={h.link} target="_blank" rel="noopener noreferrer">
+            <a href={webLink(h.link)} target="_blank" rel="noopener noreferrer">
               {h.title.replace(/ - [^-]+$/, "")}
             </a>
             <span className="soft-text">
@@ -227,7 +227,7 @@ function GeminiPart({ ipo }: { ipo: IpoScore }) {
           </strong>{" "}
           <span className="note">
             {sub.asOf && `as of ${sub.asOf}, `}source{" "}
-            <a href={sub.source} target="_blank" rel="noopener noreferrer">
+            <a href={webLink(sub.source)} target="_blank" rel="noopener noreferrer">
               {sub.source.replace(/^https:\/\/(www\.)?/, "").split("/")[0]}
             </a>
           </span>
@@ -236,7 +236,7 @@ function GeminiPart({ ipo }: { ipo: IpoScore }) {
       {live.anchors && (
         <p className="note">
           Anchor investors: {live.anchors.text} (
-          <a href={live.anchors.source} target="_blank" rel="noopener noreferrer">
+          <a href={webLink(live.anchors.source)} target="_blank" rel="noopener noreferrer">
             source
           </a>
           )
@@ -253,6 +253,9 @@ function GeminiPart({ ipo }: { ipo: IpoScore }) {
     </>
   );
 }
+
+/** Only a plain https web address may become a link: text from news feeds and Gemini is never trusted. */
+const webLink = (url: string) => (/^https:\/\/[^\s"'<>]+$/i.test(url) ? url : undefined);
 
 const percent = (value: number) => `${value > 0 ? "+" : ""}${value.toFixed(1)}%`;
 /** Owner (3 Dec 2026): a gain shows green, a loss red. */

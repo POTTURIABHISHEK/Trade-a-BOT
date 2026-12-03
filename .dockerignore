@@ -16,3 +16,6 @@ frontend/dist/
 *.egg-info/
 .venv/
 *.log
+
+# Research (owner, 3 Dec 2026): kept apart in research/ on this PC only. Not part of the tool, never pushed or built.
+research/

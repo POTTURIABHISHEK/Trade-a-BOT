@@ -197,3 +197,29 @@ def test_code_rule_flags_only_negative_operating_cash_flow():
     operating = {"risks": ["We had negative cash flows from operating activities in Fiscal 2025."]}
     assert "negative_operating_cash_flow" not in auto_score.score(investing, date(2026, 12, 3))[1]
     assert "negative_operating_cash_flow" in auto_score.score(operating, date(2026, 12, 3))[1]
+
+
+def test_a_document_gemini_keeps_failing_on_is_tried_twice_a_day_only(tmp_path, monkeypatch):
+    folder_with_document(tmp_path)
+    busy = lambda: gemini.AiError("Gemini refused the request (503) busy")
+    cfg = {"ai_live_check": False}
+    first, _ = run(tmp_path, [busy()], monkeypatch, cfg=cfg)
+    second, _ = run(tmp_path, [busy()], monkeypatch, cfg=cfg)
+    third, report = run(tmp_path, [], monkeypatch, cfg=cfg)
+    assert len(first.prompts) == len(second.prompts) == 1 and third.prompts == []
+    assert "next try tomorrow" in report
+
+
+def test_only_one_refresh_runs_at_a_time(tmp_path):
+    import os
+    import time
+    import refresh_ipos
+    assert refresh_ipos.take_lock(tmp_path)
+    assert not refresh_ipos.take_lock(tmp_path)                  # a second refresh is skipped
+    refresh_ipos.drop_lock(tmp_path)
+    assert refresh_ipos.take_lock(tmp_path)
+    old = time.time() - 3600                                     # a lock left by a refresh that died is taken over
+    os.utime(tmp_path / refresh_ipos.LOCK_NAME, (old, old))
+    assert refresh_ipos.take_lock(tmp_path)
+    said = []
+    assert refresh_ipos.refresh(tmp_path, cfg={}, say=said.append) == 0 and "already running" in said[0]

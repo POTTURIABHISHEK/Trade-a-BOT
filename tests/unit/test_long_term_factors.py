@@ -4,6 +4,8 @@ import sys
 from datetime import date, timedelta
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "research_short"))
 sys.path.insert(0, str(ROOT / "long_term"))
@@ -210,7 +212,7 @@ def test_the_readout_groups_factors_and_never_gives_a_verdict():
 # ---------- portfolio backtest ----------
 
 def test_backtest_costs_and_growth():
-    import backtest_factors as bt
+    bt = pytest.importorskip("backtest_factors", reason="research/ is not on this PC")
     q = [date(2018, 3, 29), date(2018, 6, 29), date(2018, 9, 28)]
     ends = q[1:] + [date(2018, 12, 31)]
     picks = {q[0]: {"Draft rule": [("A", 0.10), ("B", 0.10)]},
@@ -227,7 +229,7 @@ def test_backtest_costs_and_growth():
 
 
 def test_quarter_ends_are_the_last_market_day_of_each_quarter():
-    import backtest_factors as bt
+    bt = pytest.importorskip("backtest_factors", reason="research/ is not on this PC")
     days = [date(2017, 12, 28), date(2017, 12, 29), date(2018, 1, 1), date(2018, 3, 28), date(2018, 4, 2)]
     assert bt.quarter_ends(days) == [date(2017, 12, 29), date(2018, 3, 28)]
 
@@ -245,7 +247,7 @@ def test_strategy_holding_stops_at_a_break_or_the_last_trade():
 
 
 def test_target_loop_prefers_meeting_both_targets_then_roi():
-    import target_loop as tl
+    tl = pytest.importorskip("target_loop", reason="research/ is not on this PC")
     hit = {"win": 0.92, "roi": 0.61}
     near = {"win": 0.99, "roi": 0.59}
     assert tl.better(hit, near) and not tl.better(near, hit)

@@ -43,6 +43,7 @@ NOT_FROM_DOCUMENT = {"qib_demand", "overall_subscription", "gmp_trend", "anchor_
 DOC_METRICS = {k: v for k, v in sc.METRICS.items() if k not in NOT_FROM_DOCUMENT}
 MOST_TEXT = 400_000                       # characters of the document sent (about 100,000 words)
 QUOTE_WORDS = 4                           # a quote shorter than this proves nothing
+TRIES_A_DAY = 2                           # Gemini requests a day for one document that keeps failing
 # a red flag's quote must also SAY the flag, not just be in the document (3 Dec 2026: a quote about negative
 # investing and financing cash flows was given for negative OPERATING cash flow)
 FLAG_MUST_SAY = {"negative_operating_cash_flow": "operating", "loss_latest_year": "loss",
@@ -159,7 +160,16 @@ def review_document(folder: Path, facts: dict, ask, model: str, now: str, say=pr
     text = pdf_text(body)
     if len(text) < 2000:
         raise ReviewError(f"the {label} has almost no text (a scanned PDF?)")
+    # at most TRIES_A_DAY Gemini requests a day for one document, so a document Gemini keeps failing on cannot use
+    # up the day's limit refresh after refresh
+    tries_file, day = folder / "ai_review_tries.json", now[:10]
+    tries = _read(tries_file)
+    count = tries.get("tries", 0) if tries.get("hash") == digest and tries.get("day") == day else 0
+    if count >= TRIES_A_DAY:
+        raise ReviewError(f"Gemini failed on this document {count} times today; next try tomorrow")
+    _write(tries_file, {"hash": digest, "day": day, "tries": count + 1})
     raw = gemini.json_in(ask(review_prompt(facts.get("company", folder.name), facts.get("board", ""), label, text)))
+    tries_file.unlink(missing_ok=True)
     review = {"company": facts.get("company", ""), "document": label, "link": link, "documentHash": digest,
               "model": model, "reviewedAt": now, "textSent": min(len(text), MOST_TEXT), "textLength": len(text),
               **clean_review(raw, plain(text))}

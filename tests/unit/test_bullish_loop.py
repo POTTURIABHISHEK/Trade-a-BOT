@@ -2,6 +2,8 @@
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "backtesting")]
 import option_price_estimate as ope     # noqa: E402
@@ -20,7 +22,7 @@ def test_buckets_cover_all_distances():
 
 
 def test_option_order_charges():
-    import bullish_loop as bl
+    bl = pytest.importorskip("bullish_loop", reason="research/ is not on this PC")
     sell, buy = bl.option_order(10.0, "sell"), bl.option_order(10.0, "buy")
     assert sell > buy > 11.8                                       # Rs 10 + GST at least; STT only on the sell
     assert abs((sell - buy) - (650 * 0.001 - 650 * 0.00003)) < 1e-9

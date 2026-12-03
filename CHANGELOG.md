@@ -12,6 +12,16 @@ baseline below lists by file date (not by line) what is new on 2 Dec 2026 and wh
 - Research tools write a plan in `docs/CLIMATE_TEST_PLAN.md` BEFORE the run, and a result doc after.
 - Never committed: `data/` (Kotak data is for personal use only), `.env` (dashboard password), any key.
 
+## 3 Dec 2026: research kept apart, on this PC only
+
+- Owner: research files are not needed to run the tool; keep them separate and local, but working when needed.
+- 88 research files (strategy loops, backtests, studies, refinements and their tests) and 5 research launchers moved
+  to `research/` with the same layout; `research/` is in `.gitignore` and `.dockerignore`. Each research file first
+  imports `research/research_paths.py`, so it still finds the tool's modules and the other research files. Found by
+  following every import and script launch from the tool's start points; the Docker check (no research inside)
+  proves the tool runs without it. Plans and results stay in `docs/`. See `research/README.md`.
+- 5 tool tests that also check a research script skip themselves when `research/` is absent (`tests/conftest.py`).
+
 ## 3 Dec 2026: Gemini reads each IPO's document; the IPO panel keeps score of its own verdicts
 
 - Owner: "do all the upgrades possible" with the Gemini key. New `ipo_analysis/ipo_ai_review.py`: on every Refresh
@@ -21,6 +31,10 @@ baseline below lists by file date (not by line) what is new on 2 Dec 2026 and wh
 - New `ipo_analysis/ipo_track_record.py`: the verdict at close against the listing-day prices in NSE's daily file.
 - Subscription from news headlines now reads "booked 47x" wording and shows its time; the saved page's figure says
   when the page was saved. Rules: `docs/IPO_ANALYSIS_PLAN.md` section 11.
+- Pre-deploy check: one IPO refresh at a time (lock), Gemini or track-record faults never stop a refresh, unexpected
+  errors no longer leave the screen on "running", a failing document is tried twice a day at most, only https links
+  from news or Gemini are shown. Fixed: "negative cash flows from investing and financing" no longer raises the
+  negative OPERATING cash flow red flag (Matangi Rubber). No key or password found outside `.env`.
 
 ## 3 Dec 2026: Gemini replaces OpenAI; news veto on paper entries, authorised sources only
 

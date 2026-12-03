@@ -13,6 +13,7 @@ STATUS       : BUILT (2 Dec 2026), checked on pages saved that day. Automatic fe
 RUN          : python -I ipo_analysis/refresh_ipos.py      (or Refresh on the New IPOs screen)
 """
 import json
+import os
 import sys
 import time
 import tomllib
@@ -43,6 +44,37 @@ MOST_PAGE_BYTES = 3_000_000
 
 class RefreshError(Exception):
     pass
+
+
+LOCK_NAME = "refresh.lock"
+LOCK_STALE_MINUTES = 30          # a lock older than this was left by a refresh that died; it is taken over
+
+
+def take_lock(base: Path) -> bool:
+    """True when this refresh may run. Only one at a time: the dashboard's hourly refresh, the Refresh button and a
+    refresh started by hand would otherwise read the same files and spend Gemini requests twice (3 Dec 2026)."""
+    lock = base / LOCK_NAME
+    for _ in range(2):
+        try:
+            handle = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.write(handle, json.dumps({"pid": os.getpid(), "at": time.time()}).encode())
+            os.close(handle)
+            return True
+        except FileExistsError:
+            try:
+                if time.time() - lock.stat().st_mtime < LOCK_STALE_MINUTES * 60:
+                    return False
+                lock.unlink()
+            except FileNotFoundError:
+                pass
+    return False
+
+
+def drop_lock(base: Path):
+    try:
+        (base / LOCK_NAME).unlink()
+    except FileNotFoundError:
+        pass
 
 
 def settings(path: Path = SETTINGS) -> dict:
@@ -124,6 +156,16 @@ def read_inbox(inbox: Path, today: date, keep_days: int) -> tuple:
 def refresh(base: Path = IPO_DATA, cfg: dict | None = None, today: date | None = None, fetcher=fetch_pages,
             say=print) -> int:
     base.mkdir(parents=True, exist_ok=True)
+    if not take_lock(base):
+        say("Another IPO refresh is already running; this one is skipped.")
+        return 0
+    try:
+        return _refresh(base, cfg, today, fetcher, say)
+    finally:
+        drop_lock(base)
+
+
+def _refresh(base: Path, cfg: dict | None, today: date | None, fetcher, say) -> int:
     today = today or datetime.now(INDIA).date()
     stamp = lambda: datetime.now(INDIA).isoformat(timespec="seconds")
 
@@ -218,11 +260,18 @@ def refresh(base: Path = IPO_DATA, cfg: dict | None = None, today: date | None =
         ai_note = ""
         if cfg.get("ai_review", False):
             state("running", "Gemini is reading the IPO documents (each score checked against a quote)...")
-            ai_note = ipo_ai_review.run_cards({f: x for f, x in ipos.items() if x.get("status") != "Listed"}, base,
-                                              cfg, say=say)
-            ipo_ai_review.run_explanations(base, cfg, say=say)
+            try:                                    # Gemini is extra: a fault there never stops the refresh
+                ai_note = ipo_ai_review.run_cards({f: x for f, x in ipos.items() if x.get("status") != "Listed"},
+                                                  base, cfg, say=say)
+                ipo_ai_review.run_explanations(base, cfg, say=say)
+            except Exception as problem:            # noqa: BLE001 - reported on the screen, the rest goes on
+                ai_note = f" Gemini step stopped ({type(problem).__name__}: {str(problem)[:150]})."
         # the panel's own past verdicts against the listing-day prices in NSE's official daily files
-        record = ipo_track_record.update(sc.load_all(base)["ipos"], base, today)
+        try:
+            record = ipo_track_record.update(sc.load_all(base)["ipos"], base, today)
+        except Exception as problem:                # noqa: BLE001
+            record = {"ipos": {}}
+            ai_note += f" Track record not updated ({type(problem).__name__})."
         without = [i["company"] for i in live if not i["detailPage"]]
         message = (f"{len(live)} IPOs ({found_new} new from SEBI today); {made} scored by code rules; "
                    f"{sum(1 for i in live if i['sebiFiling'])} with official figures; news read for "
@@ -235,6 +284,10 @@ def refresh(base: Path = IPO_DATA, cfg: dict | None = None, today: date | None =
     except (RefreshError, OSError, ValueError, tomllib.TOMLDecodeError) as problem:
         state("failed", str(problem))
         say(f"STOPPED: {problem}")
+        return 1
+    except Exception as problem:                    # noqa: BLE001 - never leave the screen showing "running"
+        state("failed", f"unexpected {type(problem).__name__}: {str(problem)[:200]}")
+        say(f"STOPPED (unexpected): {type(problem).__name__}: {problem}")
         return 1
 
 

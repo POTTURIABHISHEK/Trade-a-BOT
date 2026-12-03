@@ -2,6 +2,8 @@
 import sys
 from pathlib import Path
 
+import pytest
+
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -28,7 +30,7 @@ def _bars(rows):
 
 
 def test_short_hits_target_and_stop():
-    import bearish_loop as br
+    br = pytest.importorskip("bearish_loop", reason="research/ is not on this PC")
     g = _bars([("12:45", 100, 100, 100, 100), ("13:00", 100, 100.1, 99.4, 99.5), ("15:15", 99, 99, 99, 99)])
     win, _ = br.short_result(g, "12:45", 0.5, 1.0)
     assert win > 0                                                  # fell 0.5% -> target
@@ -38,7 +40,7 @@ def test_short_hits_target_and_stop():
 
 
 def test_break_entry_waits_for_new_low():
-    import bearish_share_loop as bsl
+    bsl = pytest.importorskip("bearish_share_loop", reason="research/ is not on this PC")
     from types import SimpleNamespace
     g = _bars([("12:30", 100, 100, 99, 99.5), ("12:45", 99.5, 99.8, 99.2, 99.4),
                ("13:00", 99.4, 99.6, 99.1, 99.3), ("13:15", 99.3, 99.3, 98.8, 98.9)])
