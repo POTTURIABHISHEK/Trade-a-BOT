@@ -1,0 +1,201 @@
+/* looks.css : the six selectable looks approved in docs/design/ui_preview.html (Ridge Horizon, Neon City, Warp Tunnel,
+   World Orbit, Crystal Light, Retro Grid). Each look sets its colours, then its own shapes for panels and keys.
+   The pick is on <html data-theme>, set by services/looks.ts. Panels are nearly solid (no blur) so text stays easy
+   to read over the moving scenery and scrolling stays smooth. */
+
+/* ---------- 1. Ridge Horizon (the base): square slabs, solid gold block keys ---------- */
+:root[data-theme] {
+  --ink: #07090c; --slab: rgba(14, 18, 25, 0.9); --slab2: rgba(26, 31, 41, 0.9); --edge: #05070a; --hi: rgba(255, 255, 255, 0.07);
+  --drop: rgba(0, 0, 0, 0.75); --gold: #d9a45b; --on-gold: #14100a; --bar: rgba(7, 9, 12, 0.92); --hover: rgba(217, 164, 91, 0.08);
+  --head: Bahnschrift, "Segoe UI", system-ui, sans-serif; --shade: 4, 5, 7;
+  --bg: var(--ink); --panel: var(--slab); --panel-solid: #12161e; --raised: var(--slab2);
+  --line: rgba(226, 220, 205, 0.12); --line-strong: rgba(226, 220, 205, 0.26);
+  --text: #ece9e2; --soft: #a3a7b0; --accent: var(--gold); --accent-soft: rgba(217, 164, 91, 0.14);
+  --up: #54b88a; --down: #e0756e; --good: #54c08f; --warn: #e2b35a; --bad: #ef7a72;
+  --radius: 2px; --key-radius: 2px; --field-bg: rgba(5, 7, 10, 0.6); --plain-badge: #c9cdd4;
+}
+/* ---------- 2. Neon City: cockpit frames, cut-corner keys, code lettering ---------- */
+:root[data-theme="city"] {
+  --ink: #02060b; --slab: rgba(3, 14, 26, 0.9); --slab2: rgba(7, 28, 44, 0.9); --edge: rgba(0, 0, 0, 0.65); --hi: rgba(120, 245, 255, 0.12);
+  --drop: rgba(0, 0, 0, 0.8); --gold: #3ce1eb; --on-gold: #011418; --bar: rgba(2, 8, 16, 0.93); --hover: rgba(60, 225, 235, 0.1);
+  --head: "Cascadia Mono", Consolas, monospace; --shade: 2, 7, 14; --panel-solid: #04121f;
+  --line: rgba(60, 225, 235, 0.2); --line-strong: rgba(60, 225, 235, 0.42); --text: #e4fbff; --soft: #93bfcc;
+  --accent-soft: rgba(60, 225, 235, 0.13); --plain-badge: #bfe6ee;
+}
+/* ---------- 3. Warp Tunnel: slanted panels, arrow-ended keys ---------- */
+:root[data-theme="tunnel"] {
+  --ink: #07030f; --slab: rgba(14, 5, 30, 0.9); --slab2: rgba(34, 12, 66, 0.9); --edge: rgba(76, 22, 128, 0.9); --hi: rgba(230, 200, 255, 0.14);
+  --drop: rgba(0, 0, 0, 0.8); --gold: #c46eff; --on-gold: #14041f; --bar: rgba(9, 3, 18, 0.93); --hover: rgba(196, 110, 255, 0.13);
+  --shade: 7, 3, 15; --panel-solid: #12062a; --line: rgba(196, 110, 255, 0.2); --line-strong: rgba(196, 110, 255, 0.45);
+  --text: #f3eaff; --soft: #bba8d8; --accent-soft: rgba(196, 110, 255, 0.15); --plain-badge: #dccbf3; --radius: 0 22px 0 22px;
+}
+/* ---------- 4. World Orbit: rounded glass, glossy capsule keys ---------- */
+:root[data-theme="globe"] {
+  --ink: #020814; --slab: rgba(8, 26, 54, 0.88); --slab2: rgba(22, 52, 96, 0.86); --edge: rgba(1, 6, 16, 0.5); --hi: rgba(220, 240, 255, 0.22);
+  --drop: rgba(0, 0, 0, 0.7); --gold: #6ec8ff; --on-gold: #02172b; --bar: rgba(3, 12, 28, 0.9); --hover: rgba(110, 200, 255, 0.12);
+  --head: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; --shade: 2, 8, 20; --panel-solid: #0a1f3f;
+  --line: rgba(140, 200, 255, 0.18); --line-strong: rgba(160, 215, 255, 0.36); --text: #eaf4ff; --soft: #a5c1e0;
+  --accent-soft: rgba(110, 200, 255, 0.14); --plain-badge: #cfe3f7; --radius: 22px; --key-radius: 999px;
+}
+/* ---------- 5. Crystal Light: frosted white panels, soft keys (the one light look) ---------- */
+:root[data-theme="crystal"] {
+  color-scheme: light;
+  --ink: #e6ecf8; --slab: rgba(255, 255, 255, 0.9); --slab2: rgba(255, 255, 255, 0.96); --edge: rgba(150, 166, 205, 0.45); --hi: #fff;
+  --drop: rgba(60, 80, 150, 0.28); --gold: #4a62e0; --on-gold: #fff; --bar: rgba(244, 247, 254, 0.94); --hover: rgba(74, 98, 224, 0.08);
+  --head: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; --shade: 230, 236, 248; --panel-solid: #f4f7fe;
+  --line: rgba(60, 80, 140, 0.14); --line-strong: rgba(60, 80, 140, 0.28); --text: #1a2440; --soft: #4a5877;
+  --accent-soft: rgba(74, 98, 224, 0.1); --up: #12805a; --down: #c2352f; --good: #12805a; --warn: #9a6400; --bad: #c2352f;
+  --good-bg: rgba(18, 128, 90, 0.1); --warn-bg: rgba(154, 100, 0, 0.1); --bad-bg: rgba(194, 53, 47, 0.09);
+  --radius: 18px; --key-radius: 12px; --field-bg: rgba(255, 255, 255, 0.85); --plain-badge: #33415f;
+}
+/* ---------- 6. Retro Grid: thick neon outlines, hard offset shadows, arcade keys ---------- */
+:root[data-theme="grid"] {
+  --ink: #05010d; --slab: rgba(13, 2, 28, 0.92); --slab2: rgba(32, 6, 56, 0.9); --edge: #6e5aff; --hi: rgba(255, 255, 255, 0.08);
+  --drop: rgba(0, 0, 0, 0.8); --gold: #ffe66d; --on-gold: #1b0420; --bar: rgba(8, 1, 18, 0.94); --hover: rgba(255, 230, 109, 0.1);
+  --head: "Cascadia Mono", Consolas, monospace; --shade: 6, 1, 14; --panel-solid: #150430;
+  --line: rgba(255, 45, 149, 0.3); --line-strong: #ff2d95; --text: #fff0fa; --soft: #d6aed3;
+  --accent-soft: rgba(255, 230, 109, 0.12); --plain-badge: #f3d4ee;
+}
+
+/* ================= shared: every look dresses the same parts ================= */
+html[data-theme] body { background: var(--ink); }
+.background.look-scene { background: var(--ink); }
+.look-scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* a soft veil so the scenery stays behind the words */
+.look-scene .look-shade { position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgba(var(--shade), 0.72), rgba(var(--shade), 0.42) 40%, rgba(var(--shade), 0.3)),
+    radial-gradient(130% 100% at 55% 40%, transparent 50%, rgba(var(--shade), 0.75) 100%); }
+
+html[data-theme] h1, html[data-theme] h3, html[data-theme] .tile-value, html[data-theme] .app-name, html[data-theme] .big-line strong { font-family: var(--head); }
+html[data-theme] h1 { font-weight: 400; font-size: 1.7rem; letter-spacing: 0.02em; text-transform: uppercase; text-shadow: 0 2px 0 var(--edge), 0 10px 18px var(--drop); }
+html[data-theme] h2 { font-family: var(--head); color: var(--gold); letter-spacing: 0.18em; }
+html[data-theme] a { color: var(--gold); }
+html[data-theme] li::marker { color: var(--gold); }
+
+/* panels are thick slabs */
+html[data-theme] .card, html[data-theme] .tile, html[data-theme] .login-box {
+  background: linear-gradient(165deg, var(--slab2), var(--slab) 55%); border: 1px solid var(--line); border-top-color: var(--line-strong);
+  border-radius: var(--radius); backdrop-filter: none;
+  box-shadow: inset 0 1px 0 var(--hi), 0 2px 0 var(--edge), 0 4px 0 var(--edge), 0 5px 0 var(--line), 0 26px 44px -24px var(--drop); }
+html[data-theme] .card:hover { border-color: var(--line-strong); }
+html[data-theme] .card > h2:first-child { margin: -20px -22px 16px; padding: 12px 22px; border-bottom: 1px solid var(--line); }
+html[data-theme] .tile { background: radial-gradient(240px circle at 80% 0%, var(--hover), transparent 65%), linear-gradient(165deg, var(--slab2), var(--slab) 55%); }
+html[data-theme] .tile:hover { transform: translateY(-2px); }
+html[data-theme] .tile-value { font-weight: 500; }
+
+/* side menu and top bar */
+html[data-theme] .sidebar { background: var(--bar); border-right: 1px solid var(--line); box-shadow: 12px 0 30px -18px var(--drop); }
+html[data-theme] nav a { color: var(--soft); border-radius: var(--key-radius); border: 1px solid transparent; font-family: var(--head); letter-spacing: 0.04em; }
+html[data-theme] nav a:hover { border-color: var(--line); background: var(--hover); transform: translateX(2px); }
+html[data-theme] nav a[aria-current="page"] { color: var(--text); background: linear-gradient(var(--slab2), var(--slab)); border-color: var(--line-strong);
+  border-left: 3px solid var(--gold); box-shadow: inset 0 1px 0 var(--hi), 0 3px 0 var(--edge), 0 8px 14px -6px var(--drop); }
+html[data-theme] nav a[aria-current="page"]::before { display: none; }
+html[data-theme] .topbar { border-bottom-color: var(--line); }
+html[data-theme] .status-chip { background: var(--slab); border-color: var(--line-strong); border-radius: var(--key-radius); }
+
+/* keys */
+html[data-theme] input, html[data-theme] select, html[data-theme] button { border-radius: var(--key-radius); border-color: var(--line-strong); }
+html[data-theme] input:not([type="checkbox"]), html[data-theme] select { background: var(--field-bg); color: var(--text); }
+html[data-theme] button { background: linear-gradient(var(--slab2), var(--slab)); box-shadow: inset 0 1px 0 var(--hi), 0 3px 0 var(--edge); }
+html[data-theme] button:not(:disabled):hover { border-color: var(--gold); }
+html[data-theme] button:not(:disabled):active { transform: translateY(2px); box-shadow: 0 1px 0 var(--edge); }
+html[data-theme] button.primary { background: var(--gold); color: var(--on-gold); border-color: var(--gold); font-family: var(--head); letter-spacing: 0.14em; text-transform: uppercase;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 5px 0 color-mix(in srgb, var(--gold) 50%, #000), 0 14px 22px -8px var(--drop); }
+html[data-theme] button.primary:not(:disabled):hover { filter: brightness(1.1); }
+html[data-theme] button.stop { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 5px 0 #6d1614, 0 14px 22px -8px var(--drop); }
+html[data-theme] .quiet-button, html[data-theme] .link-button { background: transparent; box-shadow: none; }
+html[data-theme] .quiet-button:hover { background: var(--hover); }
+html[data-theme] .link-button { color: var(--gold); }
+
+/* small parts that had fixed colours */
+html[data-theme] .badge { border-radius: var(--key-radius); font-family: var(--head); letter-spacing: 0.05em; }
+html[data-theme] .badge.plain { color: var(--plain-badge); border-color: var(--line-strong); }
+html[data-theme] details summary, html[data-theme] label { color: var(--text); }
+html[data-theme] .fields { background: var(--line); border-radius: var(--radius); overflow: hidden; }
+html[data-theme] .field { background: var(--panel-solid); }
+html[data-theme] tbody tr:hover { background: var(--hover); }
+html[data-theme] .progress { background: var(--accent-soft); }
+html[data-theme] .progress span { background: var(--gold); }
+html[data-theme] .login-intro h2 { background: none; color: var(--text); -webkit-text-fill-color: currentColor; font-family: var(--head); text-transform: uppercase; }
+html[data-theme] .login-intro p, html[data-theme] .login-intro li { color: var(--soft); }
+html[data-theme] .login-intro .eyebrow { color: var(--gold); }
+html[data-theme] .lock { color: var(--gold); background: var(--accent-soft); border-color: var(--line-strong); }
+@media (max-width: 880px) {
+  html[data-theme] .sidebar { background: transparent; box-shadow: none; }
+  html[data-theme] nav { background: var(--bar); }
+  html[data-theme] nav a[aria-current="page"] { border-left-width: 1px; border-top: 3px solid var(--gold); }
+}
+
+/* the Look switch in the side menu */
+.look-switch { flex-direction: row; align-items: center; gap: 8px; margin: 0 0 4px; padding: 0 12px; font-size: 0.8rem; color: var(--soft); }
+.look-switch select { flex: 1; min-width: 0; padding: 6px 8px; font-size: 0.8rem; }
+
+/* the Look screen */
+.looks-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin: 18px 0; }
+@media (max-width: 1080px) { .looks-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .looks-grid { grid-template-columns: minmax(0, 1fr); } }
+html[data-theme] .look-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px; text-align: left; font-weight: 400;
+  background: linear-gradient(165deg, var(--slab2), var(--slab) 55%); border: 1px solid var(--line); border-radius: var(--radius); }
+html[data-theme] .look-card:hover { transform: translateY(-3px); }
+html[data-theme] .look-card.on { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 4px 0 var(--edge), 0 18px 30px -16px var(--drop); }
+.look-picture { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; border: 1px solid var(--line); border-radius: 4px; margin-bottom: 8px; }
+.look-name { font: 500 1.15rem var(--head); }
+.look-mood { color: var(--soft); font-size: 0.85rem; }
+.look-design { color: var(--soft); font-size: 0.75rem; opacity: 0.85; }
+.look-use { margin-top: 8px; padding: 6px 12px; font: 600 0.68rem var(--head); letter-spacing: 0.18em; text-transform: uppercase; border: 1px solid var(--line-strong); border-radius: var(--key-radius); }
+.look-card.on .look-use { background: var(--gold); color: var(--on-gold); border-color: var(--gold); }
+
+/* ================= each look's own shapes ================= */
+/* Neon City: bracket corners on panels, cut-corner keys */
+[data-theme="city"] .card, [data-theme="city"] .tile { border-color: var(--line-strong); box-shadow: inset 0 0 34px rgba(60, 225, 235, 0.06), 0 0 22px -8px rgba(60, 225, 235, 0.35), 0 26px 40px -22px #000; }
+[data-theme="city"] .card::after, [data-theme="city"] .tile::after { content: ""; position: absolute; inset: -2px; pointer-events: none; --c: var(--gold);
+  background: linear-gradient(var(--c), var(--c)) 0 0 / 18px 2px, linear-gradient(var(--c), var(--c)) 0 0 / 2px 18px,
+    linear-gradient(var(--c), var(--c)) 100% 0 / 18px 2px, linear-gradient(var(--c), var(--c)) 100% 0 / 2px 18px,
+    linear-gradient(var(--c), var(--c)) 0 100% / 18px 2px, linear-gradient(var(--c), var(--c)) 0 100% / 2px 18px,
+    linear-gradient(var(--c), var(--c)) 100% 100% / 18px 2px, linear-gradient(var(--c), var(--c)) 100% 100% / 2px 18px; background-repeat: no-repeat; }
+[data-theme="city"] button.primary, [data-theme="city"] nav a[aria-current="page"], [data-theme="city"] .look-use {
+  clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px); }
+[data-theme="city"] nav a[aria-current="page"] { background: var(--gold); color: var(--on-gold); border-color: var(--gold); }
+[data-theme="city"] h1 { text-shadow: 2px 0 0 rgba(255, 80, 190, 0.5), -2px 0 0 rgba(60, 225, 235, 0.45); }
+[data-theme="city"] .badge { border-radius: 0; }
+
+/* Warp Tunnel: slanted corners and a purple offset edge; arrow-ended keys */
+[data-theme="tunnel"] .card, [data-theme="tunnel"] .tile { border-color: var(--line-strong); box-shadow: inset 0 1px 0 var(--hi), 6px 6px 0 -1px rgba(76, 22, 128, 0.75), 0 30px 50px -22px #000; }
+[data-theme="tunnel"] .card > h2:first-child { background: linear-gradient(90deg, rgba(196, 110, 255, 0.2), transparent 70%); border-radius: 0 22px 0 0; }
+[data-theme="tunnel"] button.primary { background: linear-gradient(100deg, #c46eff, #5ae6ff); border: 0;
+  clip-path: polygon(13px 0, calc(100% - 13px) 0, 100% 50%, calc(100% - 13px) 100%, 13px 100%, 0 50%); }
+[data-theme="tunnel"] nav a[aria-current="page"] { background: linear-gradient(100deg, #c46eff, #7f8cff); color: var(--on-gold); border: 0;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%); }
+[data-theme="tunnel"] h1 { font-style: italic; font-weight: 700; text-shadow: 3px 3px 0 var(--edge), 0 0 30px rgba(196, 110, 255, 0.5); }
+
+/* World Orbit: round glass with a lit lower edge, glossy capsules */
+[data-theme="globe"] .card, [data-theme="globe"] .tile { border-color: var(--line-strong);
+  box-shadow: inset 0 1px 0 var(--hi), inset 0 -20px 34px -24px rgba(110, 200, 255, 0.45), 0 30px 54px -24px #000; }
+[data-theme="globe"] button.primary { background: linear-gradient(#bfe8ff, #6ec8ff 46%, #2f93e0); border: 0;
+  box-shadow: inset 0 2px 1px rgba(255, 255, 255, 0.85), inset 0 -4px 6px rgba(0, 50, 110, 0.4), 0 10px 26px -6px rgba(110, 200, 255, 0.8); }
+[data-theme="globe"] nav a[aria-current="page"] { background: linear-gradient(#bfe8ff, #55b4f5); color: var(--on-gold); border: 0; }
+[data-theme="globe"] h1 { font-weight: 200; text-transform: none; letter-spacing: -0.01em; text-shadow: 0 10px 36px rgba(110, 200, 255, 0.45); }
+[data-theme="globe"] .badge { padding: 3px 11px; }
+
+/* Crystal Light: soft raised white panels */
+[data-theme="crystal"] .card, [data-theme="crystal"] .tile, [data-theme="crystal"] .login-box { border: 1px solid #fff;
+  box-shadow: inset 0 1px 0 #fff, 10px 14px 30px -14px var(--drop), -8px -8px 22px -14px #fff; }
+[data-theme="crystal"] button { background: linear-gradient(145deg, #fff, #e5ebfa); border-color: #fff; box-shadow: 5px 6px 12px -6px var(--drop), -4px -4px 10px -6px #fff; }
+[data-theme="crystal"] button.primary { background: linear-gradient(145deg, #7287f5, #4a62e0); color: #fff; border-color: #4a62e0;
+  box-shadow: 7px 9px 18px -8px rgba(60, 80, 170, 0.65), inset 0 2px 2px rgba(255, 255, 255, 0.4); }
+[data-theme="crystal"] button.stop { background: linear-gradient(#d8403c, #b92c29); color: #fff; border-color: #b92c29; }
+[data-theme="crystal"] nav a[aria-current="page"] { background: linear-gradient(145deg, #fff, #e5ebfa); color: var(--gold); border-color: #fff; box-shadow: 5px 6px 12px -6px var(--drop); }
+[data-theme="crystal"] h1 { font-weight: 300; text-transform: none; letter-spacing: -0.01em; text-shadow: 0 2px 0 #fff; }
+[data-theme="crystal"] .reply.not-done { color: #8f1f1a; }
+[data-theme="crystal"] .alert-strip { color: #8f1f1a; background: rgba(255, 255, 255, 0.92); }
+[data-theme="crystal"] .warnings { color: #5b4200; }
+[data-theme="crystal"] .scene-label, [data-theme="crystal"] .chart-tip { color: var(--text); }
+
+/* Retro Grid: thick outlines with hard pink and violet shadows, slanted arcade keys */
+[data-theme="grid"] .card, [data-theme="grid"] .tile { border: 2px solid var(--line-strong); box-shadow: 7px 7px 0 rgba(110, 90, 255, 0.85), 0 0 22px -6px rgba(255, 45, 149, 0.55); }
+[data-theme="grid"] .card > h2:first-child { background: #ff2d95; color: #16001c; margin: -20px -22px 16px; border: 0; }
+[data-theme="grid"] button.primary { background: var(--gold); border: 2px solid #16001c; box-shadow: 5px 5px 0 #ff2d95; transform: skewX(-8deg); }
+[data-theme="grid"] button.primary:not(:disabled):active { transform: skewX(-8deg) translate(4px, 4px); box-shadow: 1px 1px 0 #ff2d95; }
+[data-theme="grid"] nav a[aria-current="page"] { background: var(--gold); color: var(--on-gold); border: 2px solid #16001c; box-shadow: 4px 4px 0 #ff2d95; }
+[data-theme="grid"] h1 { font-weight: 700; text-shadow: 3px 3px 0 #ff2d95, 6px 6px 0 #6e5aff; }
+[data-theme="grid"] .badge { border-width: 2px; border-radius: 0; }

@@ -11,3 +11,43 @@ ipoindex_auto_fetch = false
 ipoindex_permission = ""
 seconds_between_pages = 5                # be gentle with their site
 most_pages_per_refresh = 20
+
+# OFFICIAL FIGURES FROM SEBI (owner's decision, 2 Dec 2026; docs/IPO_ANALYSIS_PLAN.md section 9)
+# On Refresh, the tool reads SEBI's list of red herring documents and downloads the abridged prospectus of each open
+# or coming main-board IPO once, slowly. SME issues are not filed with SEBI. Set to false to stop it.
+sebi_auto_fetch = true
+sebi_seconds_between = 3
+
+# NEWS PER IPO (owner, 2 Dec 2026; docs/IPO_ANALYSIS_PLAN.md section 10): Google News RSS headlines, titles only.
+# Reading only: news never changes a score. Set to false to stop it.
+ipo_news = true
+# How often the dashboard refreshes IPOs by itself (also right after the date changes).
+auto_refresh_minutes = 60
+
+# SME OFFER DOCUMENTS (owner, 3 Dec 2026; docs/IPO_ANALYSIS_PLAN.md section 9). SME prospectuses are filed with
+# NSE Emerge / BSE SME, which are never read by the tool. SEBI's rules make the issue's lead manager publish the same
+# document on its own website, so the tool looks on the lead managers' "offer documents" pages below, downloads the
+# company's Prospectus / Red Herring Prospectus (draft only if nothing else), checks its cover names the company, and
+# reads the figures by code (ipo_analysis/sme_reader.py; a figure is used only if every check passes).
+# robots.txt is obeyed, one request every few seconds, PDFs at most 40 MB.
+# A PDF you save into data\ipo\inbox is always used, even with this off.
+sme_auto_fetch = true                    # owner said yes, 3 Dec 2026; false = stop looking
+sme_seconds_between = 3
+# Add a lead manager's page when an SME IPO's document is not found (its address is on the document's cover).
+sme_lead_manager_pages = [
+    "https://www.cumulativecapital.group/offer-documents.aspx",   # Cumulative Capital (checked 3 Dec 2026)
+    "https://dnafinserv.com/offer-documents/ipo/",                # D & A Financial Services (checked 3 Dec 2026)
+    "https://www.gretexcorporate.com/offer-documents/ipo",        # Gretex Corporate Services (checked 3 Dec 2026)
+]
+
+# GEMINI (owner, 3 Dec 2026: "do all the upgrades possible"; docs/IPO_ANALYSIS_PLAN.md section 11). Key in .env only.
+# On Refresh, Gemini reads each open or coming IPO's official document once and scores the judgement points; a score
+# counts only when its exact quote is found in the document. Your scorecard.toml always wins. false = Gemini not used.
+ai_review = true
+ai_documents_per_refresh = 3             # documents read in one refresh (each is long; the rest wait for the next)
+ai_live_check = true                     # subscription and anchors via Google Search (needs search on the key)
+ai_live_check_hours = 3                  # an open IPO is checked again after this many hours
+ai_explanations_per_refresh = 6          # plain-words verdicts, made again only when a verdict changes
+ai_requests_per_day = 30                 # the IPO panel's own Gemini limit (news and paper trading count apart)
+ai_document_seconds = 240
+ai_search_seconds = 120

@@ -17,9 +17,10 @@ import { indiaTime } from "../components/display";
 import { SafePicture } from "../components/SafePicture";
 import { StopPanel } from "../components/StopPanel";
 import { isExpired, SuggestionCard } from "../components/SuggestionCard";
-import { OpenTradesPage } from "../pages/OpenTradesPage";
-import { TodayPage } from "../pages/TodayPage";
 import { sampleSnapshot, SCENARIOS, type Scenario } from "../services/sampleData";
+import { closingWords, liveStatus, minimumAmount } from "../components/IpoOpenNow";
+import type { IpoScore } from "../types/ipoData";
+import type { LongTermPaper } from "../types/longTermData";
 import { AgentsPage } from "../pages/AgentsPage";
 import { SystemPage } from "../pages/SystemPage";
 import { AGENTS } from "../services/agentInfo";
@@ -29,7 +30,6 @@ import { screenSnapshot, stopSource } from "../services/screenDataSource";
 import type { SystemStatus } from "../types/screenData";
 
 const text = () => document.body.textContent ?? "";
-const choose = (scenario: Scenario) => fireEvent.change(screen.getByRole("combobox"), { target: { value: scenario } });
 const go = (page: string) => {
   window.location.hash = page;
   fireEvent(window, new HashChangeEvent("hashchange"));
@@ -59,45 +59,26 @@ function fakeApi(changes: Partial<DashboardApi> = {}): DashboardApi {
     longTermCompany: async () => ({ kind: "missing", message: "No saved facts for that share." }),
     ipoList: async () => ({ kind: "missing", message: "No IPO ratings yet." }),
     ipoRefresh: async () => ({ done: false, message: "Not set up." }),
+    paperRunState: async () => ({ kind: "ok", data: { state: "never", message: "No automatic run yet.", at: "" } }),
+    paperRun: async () => ({ done: false, message: "Not set up." }),
     ...changes,
   };
 }
 
 const openScreens = async (api = fakeApi()) => {
   render(<App api={api} />);
-  await screen.findByRole("combobox");
+  await screen.findByRole("navigation");
 };
 
 beforeEach(() => {
   window.location.hash = "";
   vi.stubGlobal("fetch", () => {
-    throw new Error("the sample screens must not use the network");
+    throw new Error("the screens must use the tool, not the network directly");
   });
 });
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-});
-
-test("every screen in every example says it is made-up sample data", async () => {
-  await openScreens();
-  for (const scenario of Object.keys(SCENARIOS) as Scenario[]) {
-    choose(scenario);
-    for (const page of ["today", "trades", "safety", "history"]) {
-      go(page);
-      expect(text()).toContain("SAMPLE DATA: made up");
-    }
-    for (const s of sampleSnapshot(scenario).decision.suggestions) expect(s.symbol).toMatch(/^SAMPLE-/);
-    for (const t of sampleSnapshot(scenario).openTrades) expect(t.symbol).toMatch(/^SAMPLE-/);
-  }
-});
-
-test("a suggestion shows everything needed to judge it", () => {
-  const data = sampleSnapshot("normal");
-  render(<TodayPage decision={data.decision} now={data.asOf} />);
-  for (const part of ["SAMPLE-A", "BUY", "501.00", "494.00", "515.00", "142.10", "medium confidence", "50 similar", "Valid until"])
-    expect(text()).toContain(part);
-  expect(text()).not.toContain("EXPIRED");
 });
 
 test("an expired or unreadable time is marked do not use", () => {
@@ -107,32 +88,6 @@ test("an expired or unreadable time is marked do not use", () => {
   expect(isExpired(s.expiresAt, "rubbish")).toBe(true);
   render(<SuggestionCard suggestion={s} now="2026-12-01T10:05:00+05:30" />);
   expect(text()).toContain("EXPIRED: do not use");
-});
-
-test("a No trade day gives the reasons", () => {
-  const data = sampleSnapshot("noTrade");
-  render(<TodayPage decision={data.decision} now={data.asOf} />);
-  expect(text()).toContain("No trade");
-  expect(text()).toContain("there is no approved rule");
-});
-
-test("urgent trades and Stop are shown on every screen", async () => {
-  await openScreens(fakeApi({ status: async () => ({ ...REAL, stopOn: true, stopReason: "checking" }) }));
-  choose("urgent");
-  await screen.findByText(/no new trades/);
-  for (const page of ["today", "trades", "safety", "history"]) {
-    go(page);
-    expect(text()).toContain("2 sample open trade(s) need you now");
-    expect(text()).toContain("no new trades");
-  }
-});
-
-test("a trade that cannot be checked is never shown as all right", () => {
-  render(<OpenTradesPage trades={sampleSnapshot("urgent").openTrades} />);
-  expect(text()).toContain("CLOSE THIS TRADE");
-  expect(text()).toContain("CANNOT CHECK: look at your broker");
-  expect(text()).toContain("NOT KNOWN");
-  expect(text()).not.toContain("No exit rule met");
 });
 
 const safetyOf = (stopOn: boolean | null) => ({ ...sampleSnapshot("normal").safety, stopOn });
@@ -171,10 +126,10 @@ test("a Stop switch that cannot be read counts as stopped", () => {
   expect(text()).toContain("treat as stopped");
 });
 
-test("the Stop state comes from Python, never from the sample; no answer means not known", () => {
-  expect(screenSnapshot("urgent", REAL).safety.stopOn).toBe(false);
-  expect(screenSnapshot("normal", { ...REAL, stopOn: true }).safety.stopOn).toBe(true);
-  expect(screenSnapshot("normal", null).safety.stopOn).toBeNull();
+test("the Stop state comes from Python; no answer means not known", () => {
+  expect(screenSnapshot(REAL).safety.stopOn).toBe(false);
+  expect(screenSnapshot({ ...REAL, stopOn: true }).safety.stopOn).toBe(true);
+  expect(screenSnapshot(null).safety.stopOn).toBeNull();
 });
 
 test("when the tool stops answering, every screen says so", async () => {
@@ -315,8 +270,9 @@ test("History shows the real result of every version, the same as System", async
   await screen.findByRole("navigation");
   go("history");
   await screen.findByText(/orb-in-1/);
-  expect(text()).toContain("Failed the first period");
+  expect(text()).toContain("Failed its test: never used");
   expect(text()).toContain("-Rs 99,209");
+  expect(text()).toContain("No real money was lost");
   expect(text()).toMatch(/orb-in-2\) - current rules.*Not tested yet/);
 });
 
@@ -354,4 +310,72 @@ test("a picture that crashes leaves the rest of the screen standing", () => {
   expect(text()).toContain("URGENT WARNING");
   expect(text()).toContain("The picture failed to load");
   quiet.mockRestore();
+});
+
+const IPO = (extra: Partial<IpoScore>): IpoScore =>
+  ({ folder: "x", company: "Made Up Ltd", board: "SME", status: "Upcoming", priceBand: "Rs 175 - Rs 180", lot: 800,
+    openDate: "2026-12-01", closeDate: "2026-12-03", listingDate: "2026-12-08", issueSizeCrore: 54, objective: "", scoredOn: "",
+    summary: "", sources: [], total: 1, assessed: 3, bestTotal: 100, state: "Quick", rating: null, decision: "AVOID", reason: "",
+    worstCaseRating: "Worst", bestCaseRating: "Excellent", longTermView: null, listingView: null, groups: [], metrics: [],
+    redFlags: [], unknownRedFlags: [], pros: [], cons: [], scoredBy: "Code rules", pageStrengths: [], pageRisks: [],
+    cardSubscription: "", inLiveList: true, subscription: "", liveSources: [], ...extra }) as IpoScore;
+
+test("open-to-apply comes from the bidding dates, with days left and the smallest bid", () => {
+  const ipo = IPO({});
+  expect(liveStatus(ipo, "2026-11-30")).toBe("soon");
+  expect(liveStatus(ipo, "2026-12-01")).toBe("open");
+  expect(liveStatus(ipo, "2026-12-03")).toBe("open");
+  expect(liveStatus(ipo, "2026-12-04")).toBe("closed");
+  expect(liveStatus(ipo, "2026-12-08")).toBe("listed");
+  expect(closingWords(ipo, "2026-12-03").text).toBe("Closes TODAY");
+  expect(closingWords(ipo, "2026-12-02").text).toBe("Closes tomorrow");
+  expect(closingWords(ipo, "2026-12-01").text).toBe("Closes in 2 days");
+  expect(minimumAmount(ipo)).toBe(144000);
+  expect(minimumAmount(IPO({ priceBand: "" }))).toBeNull();
+  expect(minimumAmount(IPO({ priceBand: "Rs 1,114", lot: 10 }))).toBe(11140);
+});
+
+const PAPER: LongTermPaper = {
+  paperOnly: true, madeAt: "2026-12-02T20:00", rule: "ramom top 10", capital: 100000, start: "2026-11-30",
+  newestPrices: "2026-12-02", status: "running", message: "Judge it after 3 years.", firstBuyDay: "2026-11-30",
+  value: 98000, change: -0.02, niftyChange: 0.01, closed: 0, won: 0,
+  open: [{ slot: 1, share: "AAA", boughtOn: "2026-11-30", buyPrice: 100, lastPrice: 98, lastDay: "2026-12-02", change: -0.02, sellFrom: "May 2027" }],
+  empty: [], history: [{ day: "2026-11-30", action: "BUY", share: "AAA", price: 100, money: 9970, change: null, why: "month-end momentum pick" }],
+};
+
+test("Today shows only real data: open IPOs highlighted, paper money, intraday off, no sample", async () => {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+  const ipos = { builtAt: "", problems: [], liveFetchedAt: "", refresh: null,
+    ipos: [IPO({ company: "Open Co", openDate: today, closeDate: today, listingDate: "2099-01-01" }),
+      IPO({ folder: "y", company: "Later Co", openDate: "2099-01-01", closeDate: "2099-01-03", listingDate: "2099-01-08" })] };
+  await openScreens(fakeApi({ ipoList: async () => ({ kind: "ok", data: ipos }), longTermPaper: async () => ({ kind: "ok", data: PAPER }) }));
+  await screen.findByText("Open Co");
+  expect(text()).toContain("OPEN NOW");
+  expect(text()).toContain("Closes TODAY");
+  expect(text()).not.toContain("Later Co");
+  expect(text()).toContain("Rs 98,000");
+  expect(text()).toContain("No intraday suggestions are made");
+  expect(text()).not.toMatch(/SAMPLE/);
+});
+
+test("no screen shows made-up trades or the sample banner", async () => {
+  await openScreens(fakeApi({ longTermPaper: async () => ({ kind: "ok", data: PAPER }) }));
+  for (const page of ["today", "trades", "safety", "history"]) {
+    go(page);
+    await screen.findByRole("heading", { level: 1 });
+    expect(text()).not.toMatch(/SAMPLE/);
+  }
+  go("trades");
+  await screen.findByText("AAA");
+  expect(text()).toContain("Paper only");
+  expect(text()).toContain("-2.0%");
+});
+
+test("Stop on is shown on every screen", async () => {
+  await openScreens(fakeApi({ status: async () => ({ ...REAL, stopOn: true, stopReason: "checking" }) }));
+  await screen.findByText(/no new trades/);
+  for (const page of ["today", "trades", "safety", "history"]) {
+    go(page);
+    expect(text()).toContain("no new trades");
+  }
 });

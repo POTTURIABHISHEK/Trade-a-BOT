@@ -112,6 +112,8 @@ function api(changes: Partial<DashboardApi> = {}): DashboardApi {
     longTermCompany: async () => ({ kind: "ok", data: COMPANY }),
     ipoList: async () => ({ kind: "missing", message: "No IPO ratings yet." }),
     ipoRefresh: async () => ({ done: false, message: "Not set up." }),
+    paperRunState: async () => ({ kind: "ok", data: { state: "never", message: "No automatic run yet.", at: "" } }),
+    paperRun: async () => ({ done: false, message: "Not set up." }),
     ...changes,
   };
 }
@@ -142,10 +144,10 @@ test("the list hides thinly traded and stopped shares by default, and finds them
   expect(text()).toContain("Last traded 2 May 2019");
 });
 
-test("the page says information only and gives no advice", async () => {
+test("the page says paper trading and gives no advice", async () => {
   render(<LongTermPage api={api()} onLoggedOut={() => {}} />);
   await screen.findByText("AAA");
-  expect(text()).toContain("Information only");
+  expect(text()).toContain("Paper trading");
   expect(text()).toContain("No suggestions");
   expect(text().replace(ADVICE_ALLOWED, "")).not.toMatch(ADVICE);
 });
@@ -301,4 +303,58 @@ test("the paper panel says when it is waiting or not run yet, never showing figu
   cleanup();
   render(<PaperPanel api={api()} onLoggedOut={() => {}} />);
   await screen.findByText("Long-term paper trading has not run yet.");
+});
+
+test("the paper panel shows the plan for the next month-end with whole shares", async () => {
+  const planned = {
+    ...PAPER,
+    open: [{ ...PAPER.open[0]!, shares: 99 }],
+    plan: {
+      decisionMonthEnd: "2026-12-31",
+      pricesFrom: "2026-12-02",
+      dueToSell: [],
+      slotsToFill: 1,
+      wouldBuy: [{ share: "BBB", price: 250, money: 9940, shares: 39 }],
+      stopped: "",
+      note: "Paper only: not a suggestion to buy or sell.",
+    },
+  };
+  render(<PaperPanel api={api({ longTermPaper: async () => ({ kind: "ok", data: planned }) })} onLoggedOut={() => {}} />);
+  await screen.findByText(/Plan for the next month-end: last trading day of December 2026/);
+  expect(text()).toContain("BBB");
+  expect(text()).toContain("39");
+  expect(text()).toContain("99");
+  expect(text()).toContain("Due to be sold: none");
+});
+
+test("the run button starts a paper run and shows the answer", async () => {
+  let started = 0;
+  render(
+    <PaperPanel
+      api={api({
+        paperRun: async () => {
+          started += 1;
+          return { done: true, message: "Paper trading started." };
+        },
+      })}
+      onLoggedOut={() => {}}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Run paper trading now" }));
+  await screen.findByText("Paper trading started.");
+  expect(started).toBe(1);
+});
+
+test("a running paper run disables the button", async () => {
+  render(
+    <PaperPanel
+      api={api({
+        paperRunState: async () => ({ kind: "ok", data: { state: "running", message: "Downloading...", at: "2026-12-03T19:16:00+05:30" } }),
+      })}
+      onLoggedOut={() => {}}
+    />,
+  );
+  const button = await screen.findByRole("button", { name: "Running..." });
+  expect((button as HTMLButtonElement).disabled).toBe(true);
+  expect(text()).toContain("Downloading...");
 });

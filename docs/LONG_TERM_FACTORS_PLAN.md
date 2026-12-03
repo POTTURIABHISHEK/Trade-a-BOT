@@ -274,3 +274,26 @@ not a suggestion to buy or sell.**
 - Needs new NSE daily files in `data/daily_prices/nse_official_daily_files` to move forward; with no new files the
   run says what it is waiting for. `tools/download_nse_daily.py` (owner, 2 Dec 2026) fetches them from NSE's public
   archive; `Long Term Paper Trading.bat` runs it first.
+
+## 14. More money to the stronger picks? (owner, 3 Dec 2026)
+
+Owner: "like RATNAVEER, can we allocate more to the more confident stock and less to the less confident one,
+instead of the same to all?" Written before any result is seen. Tool: `long_term/weighting_test.py`. Research only.
+
+- "Confidence" may only use what the rule knew on the buy day (its momentum score, its swing). A share that rose
+  after the buy (RATNAVEER +16.5% in its first two days) is not more confident; sizing by that would be hindsight.
+- Same rule as section 13 (ramom top 10, skip yearly swing over 60%, hold 6 months, 0.3% cost each way). When
+  several slots are filled at one month-end, their money is pooled and split by weight; one slot alone stays 1x.
+  Every weight is kept between 0.5x and 2x of the equal share (at most 20% of the money in one share at 10 slots).
+- Versions, fixed now:
+  - EQUAL (today's paper rule);
+  - SCORE: weight in proportion to the ramom score;
+  - RANK: straight line from 1.5x for the best-ranked pick of that month-end to 0.5x for the last;
+  - TOP3: the three best-ranked picks of that month-end 2x, the rest 1x;
+  - CALM: weight in proportion to 1 / yearly swing (less money in jumpy shares).
+- Periods: build 2017-12 to 2022-12 and final check 2022-12 to 2026-12, same as section 11.
+- Pass: a version replaces EQUAL only if in BOTH periods its ROI a year is at least 1 percentage point higher and
+  its worst fall is no more than 3 points deeper than EQUAL. Also shown: the average trade return by the pick's
+  rank, to see whether a higher rank really did better in the past.
+- If one passes, the owner decides; the paper rule changes only from the next month-end after that decision, and
+  rows already written are never changed. If none passes, equal slots stay.

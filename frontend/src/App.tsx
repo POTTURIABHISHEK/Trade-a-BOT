@@ -5,21 +5,24 @@ WHAT IT DOES : Asks for login, then lays out the screens: side menu, status bar,
 WHY NEEDED   : Nothing is shown before login, and the warnings that matter show on every screen.
 CHANGE IT    : when you want to add a screen or change the menu.
 BUILD STAGE  : 8 (Controller, dashboard, reports)
-STATUS       : PARTLY BUILT (stage 8): password login, real Stop switch, System screen and Long term facts; the other screens
-               show sample data. NOT built: authenticator login, HTTPS, real suggestions and trades, Close All.
+STATUS       : PARTLY BUILT (stage 8): password login, real Stop switch, System, Long term facts and paper trading,
+               New IPO ratings, six selectable looks (Look screen).
+               Every screen shows real records only (owner, 2 Dec 2026): no sample figures.
+               NOT built: authenticator login, HTTPS, live intraday suggestions and trades, Close All.
                Do not put these screens online.
 */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Background } from "./components/Background";
 import { indiaTime } from "./components/display";
 import { Icon, type IconName } from "./components/Icon";
+import { LookBackground } from "./components/LookBackground";
 import { Logo } from "./components/Logo";
 import { MotionToggle, useMotion } from "./components/MotionToggle";
-import { StatTile } from "./components/StatTile";
 import { AgentsPage } from "./pages/AgentsPage";
 import { HistoryPage } from "./pages/HistoryPage";
 import { IpoPage } from "./pages/IpoPage";
 import { LongTermPage } from "./pages/LongTermPage";
+import { LooksPage } from "./pages/LooksPage";
 import { LoginPage } from "./pages/LoginPage";
 import { OpenTradesPage } from "./pages/OpenTradesPage";
 import { SafetyPage } from "./pages/SafetyPage";
@@ -27,10 +30,10 @@ import { SectionPage } from "./pages/SectionPage";
 import { SystemPage } from "./pages/SystemPage";
 import { TodayPage } from "./pages/TodayPage";
 import type { DashboardApi } from "./services/dashboardApi";
+import { LOOK_NAMES, LOOKS, useLook, type LookName } from "./services/looks";
 import { MARKET_SECTIONS, type SectionName } from "./services/marketSections";
-import { SCENARIOS, type Scenario } from "./services/sampleData";
 import { screenSnapshot, stopSource } from "./services/screenDataSource";
-import type { Snapshot, SystemStatus } from "./types/screenData";
+import type { SystemStatus } from "./types/screenData";
 
 const PAGES = {
   today: "Today",
@@ -44,6 +47,7 @@ const PAGES = {
   ipo: "New IPOs",
   system: "System",
   agents: "3D agents",
+  looks: "Look",
 } as const satisfies Partial<Record<IconName, string>>;
 type PageName = keyof typeof PAGES;
 export const REFRESH_MILLISECONDS = 5000;
@@ -51,13 +55,15 @@ export const REFRESH_MILLISECONDS = 5000;
 const isSection = (name: PageName): name is PageName & SectionName => Object.hasOwn(MARKET_SECTIONS, name);
 
 function pageFromAddress(): PageName {
-  const name = window.location.hash.slice(1);
+  // "#ipo/<folder>" is the New IPOs screen with one IPO opened
+  const name = window.location.hash.slice(1).split("/")[0] ?? "";
   return Object.hasOwn(PAGES, name) ? (name as PageName) : "today";
 }
 
 export function App({ api }: { api: DashboardApi }) {
   const [login, setLogin] = useState<"checking" | "out" | "in" | "unreachable">("checking");
   const [moving, toggleMotion] = useMotion();
+  const [look, chooseLook] = useLook();
 
   const check = useCallback(async () => {
     const answer = await api.isLoggedIn();
@@ -78,20 +84,25 @@ export function App({ api }: { api: DashboardApi }) {
         </button>
       </div>
     );
-  if (login === "out") return <LoginPage api={api} moving={moving} onLoggedIn={() => setLogin("in")} />;
-  return <Screens api={api} moving={moving} toggleMotion={toggleMotion} onLoggedOut={() => setLogin("out")} />;
+  if (login === "out") return <LoginPage api={api} moving={moving} look={look} onLoggedIn={() => setLogin("in")} />;
+  return (
+    <Screens api={api} moving={moving} toggleMotion={toggleMotion} look={look} chooseLook={chooseLook}
+      onLoggedOut={() => setLogin("out")} />
+  );
 }
 
 interface ScreensProps {
   api: DashboardApi;
   moving: boolean;
   toggleMotion: () => void;
+  look: LookName;
+  chooseLook: (next: LookName) => void;
   onLoggedOut: () => void;
 }
 
-function Screens({ api, moving, toggleMotion, onLoggedOut }: ScreensProps) {
+function Screens({ api, moving, toggleMotion, look, chooseLook, onLoggedOut }: ScreensProps) {
   const [page, setPage] = useState<PageName>(pageFromAddress);
-  const [scenario, setScenario] = useState<Scenario>("normal");
+  const [clock, setClock] = useState(() => new Date().toISOString());
   // null until Python answers, and again whenever it stops answering
   const [status, setStatus] = useState<SystemStatus | null>(null);
   const [asked, setAsked] = useState(false);
@@ -105,6 +116,7 @@ function Screens({ api, moving, toggleMotion, onLoggedOut }: ScreensProps) {
       setStatus(answer);
       setOutdated(old);
       setAsked(true);
+      setClock(new Date().toISOString());
     }
   }, [api, onLoggedOut]);
   useEffect(() => {
@@ -116,9 +128,8 @@ function Screens({ api, moving, toggleMotion, onLoggedOut }: ScreensProps) {
   }, [api]);
 
   const source = useMemo(() => stopSource(api, () => void refresh()), [api, refresh]);
-  const data = screenSnapshot(scenario, status);
-  const urgent = data.openTrades.filter((t) => t.action !== "hold").length;
-  const stopOn = data.safety.stopOn;
+  const safety = screenSnapshot(status).safety;
+  const stopOn = safety.stopOn;
 
   useEffect(() => {
     const follow = () => setPage(pageFromAddress());
@@ -129,7 +140,8 @@ function Screens({ api, moving, toggleMotion, onLoggedOut }: ScreensProps) {
 
   return (
     <>
-      <Background moving={moving && page !== "agents"} quiet />
+      {/* the chosen look's scenery; the 3D agents screen keeps its own 3D model */}
+      {page === "agents" ? <Background moving={moving} quiet /> : <LookBackground look={look} moving={moving} />}
       <div className="shell">
         <aside className="sidebar">
           <div className="brand">
@@ -144,16 +156,20 @@ function Screens({ api, moving, toggleMotion, onLoggedOut }: ScreensProps) {
               <a key={name} href={`#${name}`} aria-current={page === name ? "page" : undefined}>
                 <Icon name={name} />
                 <span>{PAGES[name]}</span>
-                {name === "trades" && urgent > 0 && (
-                  <span className="count">
-                    {urgent}
-                    <span className="read-only-aloud"> urgent</span>
-                  </span>
-                )}
               </a>
             ))}
           </nav>
           <div className="side-buttons">
+            <label className="look-switch">
+              <span>Look</span>
+              <select value={look} onChange={(e) => chooseLook(e.target.value as LookName)} aria-label="Look">
+                {LOOK_NAMES.map((name) => (
+                  <option key={name} value={name}>
+                    {LOOKS[name].name}
+                  </option>
+                ))}
+              </select>
+            </label>
             <MotionToggle moving={moving} toggle={toggleMotion} />
             <button
               type="button"
@@ -177,25 +193,8 @@ function Screens({ api, moving, toggleMotion, onLoggedOut }: ScreensProps) {
                   <i aria-hidden="true" />
                   {stopOn === false ? "New trades not stopped" : stopOn ? "Stop on" : "Stop state not known"}
                 </span>
-                <span className="status-chip">Sample time {indiaTime(data.asOf)}</span>
+                <span className="status-chip">Now {indiaTime(clock)}</span>
               </div>
-              <label className="example-picker">
-                <span>Example</span>
-                <select value={scenario} onChange={(e) => setScenario(e.target.value as Scenario)}>
-                  {Object.entries(SCENARIOS).map(([key, text]) => (
-                    <option key={key} value={key}>
-                      {text}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <div className="sample-banner" role="note">
-              <Icon name="alert" size={16} />
-              <span>
-                <strong>SAMPLE DATA: made up trades and figures.</strong> Not advice. Only the Stop switch, System, the
-                strategy tests on History, Long term facts and New IPO ratings are real.
-              </span>
             </div>
             {logoutProblem && <p className="alert-strip">NOT logged out: the tool did not answer.</p>}
             {outdated && (
@@ -208,26 +207,16 @@ function Screens({ api, moving, toggleMotion, onLoggedOut }: ScreensProps) {
               <p className="alert-strip">The tool is not answering: nothing real on these screens can be trusted.</p>
             )}
             {asked && stopOn !== false && <p className="alert-strip">Stop is on or cannot be read: no new trades.</p>}
-            {urgent > 0 && (
-              <p className="alert-strip">
-                <a href="#trades">{urgent} sample open trade(s) need you now. See Open trades.</a>
-              </p>
-            )}
           </header>
-          {/* the key replays the entrance movement and clears typed text when the page or example changes */}
-          <main key={`${page}-${scenario}`}>
-            {/* sample data uses its own fixed time; live data must use a ticking clock */}
-            {page === "today" && (
-              <>
-                <Overview data={data} urgent={urgent} />
-                <TodayPage decision={data.decision} now={data.asOf} />
-              </>
-            )}
-            {page === "trades" && <OpenTradesPage trades={data.openTrades} />}
-            {page === "safety" && <SafetyPage safety={data.safety} source={source} />}
-            {page === "history" && <HistoryPage decisions={data.history} status={status} />}
+          {/* the key replays the entrance movement when the page changes */}
+          <main key={page}>
+            {page === "today" && <TodayPage api={api} status={status} onLoggedOut={onLoggedOut} />}
+            {page === "trades" && <OpenTradesPage api={api} onLoggedOut={onLoggedOut} />}
+            {page === "safety" && <SafetyPage safety={safety} source={source} />}
+            {page === "history" && <HistoryPage api={api} status={status} onLoggedOut={onLoggedOut} />}
             {page === "system" && <SystemPage status={status} />}
             {page === "agents" && <AgentsPage moving={moving} />}
+            {page === "looks" && <LooksPage look={look} choose={chooseLook} />}
             {page === "longterm" && <LongTermPage api={api} onLoggedOut={onLoggedOut} />}
             {page === "ipo" && <IpoPage api={api} onLoggedOut={onLoggedOut} />}
             {isSection(page) && page !== "longterm" && page !== "ipo" && <SectionPage name={page} />}
@@ -235,23 +224,5 @@ function Screens({ api, moving, toggleMotion, onLoggedOut }: ScreensProps) {
         </div>
       </div>
     </>
-  );
-}
-
-function Overview({ data, urgent }: { data: Snapshot; urgent: number }) {
-  const stopOn = data.safety.stopOn;
-  return (
-    <div className="tiles">
-      <StatTile
-        label="Stop switch"
-        value={stopOn === false ? "Off" : stopOn ? "On" : "Not known"}
-        tone={stopOn === false ? "good" : "bad"}
-        real
-        href="#safety"
-      />
-      <StatTile label="Suggestions" value={data.decision.suggestions.length} href="#today" />
-      <StatTile label="Open trades" value={data.openTrades.length} href="#trades" />
-      <StatTile label="Need you now" value={urgent} tone={urgent > 0 ? "bad" : undefined} href="#trades" />
-    </div>
   );
 }

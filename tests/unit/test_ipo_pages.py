@@ -90,7 +90,7 @@ def test_code_rules_score_a_strong_page_well():
 
 
 def test_risk_list_and_loss_raise_flags():
-    facts = {"risks": ["History of negative cash flows and high working capital needs"],
+    facts = {"risks": ["History of negative cash flows from operating activities and high working capital needs"],
              "pat_by_year": {"FY25": 5, "FY26": -2}, "top10_percent": 70, "status": "Open", "close_date": "2026-12-09",
              "qib_times": 50, "source": "t"}
     scores, flags = auto_score.score(facts, TODAY)

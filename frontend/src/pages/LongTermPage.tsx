@@ -5,7 +5,8 @@ WHAT IT DOES : The Long term section: a list of shares you can search, filter an
                page per share with its returns beside NIFTY, year by year, dividends, largest fall, data warnings,
                and the deciding factors (technical, fundamental, management calls, news) each with its reason.
                Also the long-term PAPER trading panel (long_term/paper_long_term.py): paper money, open paper
-               positions and every paper buy and sell. Paper only: no real orders.
+               positions, every paper buy and sell, the plan for the next month-end, and a button that runs paper
+               trading now (it also runs by itself every weekday evening). Paper only: no real orders.
 WHY NEEDED   : Long-term holding needs facts measured the same way for every share, with gaps shown honestly.
 CHANGE IT    : when you want this screen to look different. How figures are worked out: docs/LONG_TERM_PLAN.md.
 BUILD STAGE  : 8 (Controller, dashboard, reports)
@@ -26,6 +27,8 @@ import type {
   LongTermList,
   LongTermPaper,
   LongTermRow,
+  PaperPlan,
+  PaperRunState,
 } from "../types/longTermData";
 
 const NOT_KNOWN = "not known";
@@ -135,9 +138,97 @@ export function LongTermPage({ api, onLoggedOut }: { api: DashboardApi; onLogged
 
 const HISTORY_ROWS = 20;
 
+const RUN_WORDS = { never: "Not run yet", running: "Running", done: "Last run done", failed: "Last run stopped" } as const;
+const RUN_TONE = { never: "plain", running: "warn", done: "good", failed: "bad" } as const;
+
+function when(iso: string | undefined): string {
+  if (!iso) return "";
+  const at = new Date(iso);
+  return Number.isNaN(at.getTime())
+    ? ""
+    : at.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
+}
+
+/** The automatic run: its state, and a button that starts one now. */
+function PaperRun({ run, onRun, reply }: { run: PaperRunState | null; onRun: () => void; reply: string }) {
+  const word = run?.state ?? "never";
+  return (
+    <div className="paper-run">
+      <p>
+        <Badge kind={RUN_TONE[word]}>{RUN_WORDS[word]}</Badge>{" "}
+        {run?.at && <span className="soft-text">{when(run.at)}</span>} {run?.message}
+      </p>
+      <p className="note">
+        Runs by itself when the dashboard starts and every weekday after 19:15: NSE&apos;s daily files first, then the
+        paper buys and sells.
+      </p>
+      <div className="buttons">
+        <button type="button" onClick={onRun} disabled={word === "running"}>
+          {word === "running" ? "Running..." : "Run paper trading now"}
+        </button>
+        {reply && <span className="soft-text">{reply}</span>}
+      </div>
+    </div>
+  );
+}
+
+/** What the paper system will do at the next month-end. Shown only; booked on the month-end close. */
+function PaperPlanView({ plan }: { plan: PaperPlan }) {
+  const month = new Date(`${plan.decisionMonthEnd}T00:00:00Z`).toLocaleDateString("en-IN", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  return (
+    <>
+      <h3>Plan for the next month-end: last trading day of {month}</h3>
+      {plan.stopped && (
+        <p role="alert" className="reply not-done">
+          The Stop switch is on ({plan.stopped}): no new paper buy will be made. Held shares are still sold on time.
+        </p>
+      )}
+      <p>
+        <strong>Due to be sold:</strong>{" "}
+        {plan.dueToSell.length ? plan.dueToSell.map((d) => `${d.share} (bought ${day(d.boughtOn)})`).join(", ") : "none"}
+        {". "}
+        <strong>Slots to fill:</strong> {plan.slotsToFill}
+      </p>
+      {plan.wouldBuy.length > 0 && (
+        <div className="table-wrap">
+          <table className="share-table">
+            <caption className="note">Would buy if the month ended on {day(plan.pricesFrom)}</caption>
+            <thead>
+              <tr>
+                <th>Share</th>
+                <th className="num">Price</th>
+                <th className="num">Slot money</th>
+                <th className="num">Whole shares</th>
+              </tr>
+            </thead>
+            <tbody>
+              {plan.wouldBuy.map((w) => (
+                <tr key={w.share}>
+                  <td>{w.share}</td>
+                  <td className="num">{price(w.price)}</td>
+                  <td className="num">{rupees(w.money)}</td>
+                  <td className="num">{w.shares}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="note">{plan.note}</p>
+    </>
+  );
+}
+
 export function PaperPanel({ api, onLoggedOut }: { api: DashboardApi; onLoggedOut: () => void }) {
   const [answer, setAnswer] = useState<LongTermAnswer<LongTermPaper> | null>(null);
+  const [run, setRun] = useState<PaperRunState | null>(null);
+  const [reply, setReply] = useState("");
   const [allHistory, setAllHistory] = useState(false);
+  const [round, setRound] = useState(0);
 
   useEffect(() => {
     let live = true;
@@ -146,11 +237,27 @@ export function PaperPanel({ api, onLoggedOut }: { api: DashboardApi; onLoggedOu
       if (a.kind === "logged_out") onLoggedOut();
       setAnswer(a);
     });
+    void api.paperRunState().then((a) => {
+      if (live && a.kind === "ok") setRun(a.data);
+    });
     return () => {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api]);
+  }, [api, round]);
+
+  // while a run is going, look again every 5 seconds; otherwise every 5 minutes (the evening run)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setRound((r) => r + 1), run?.state === "running" ? 5000 : 300000);
+    return () => window.clearTimeout(timer);
+  }, [run, round]);
+
+  async function startRun() {
+    setReply("Starting...");
+    const result = await api.paperRun();
+    setReply(result.message);
+    setRound((r) => r + 1);
+  }
 
   const badges = (
     <p>
@@ -158,11 +265,13 @@ export function PaperPanel({ api, onLoggedOut }: { api: DashboardApi; onLoggedOu
       <Badge kind="plain">Not a suggestion</Badge>
     </p>
   );
+  const runner = <PaperRun run={run} onRun={() => void startRun()} reply={reply} />;
   if (answer === null) return <Card title="Paper trading">{badges}<p className="note">Reading the paper record...</p></Card>;
   if (answer.kind !== "ok")
     return (
       <Card title="Paper trading">
         {badges}
+        {runner}
         <p>{answer.kind === "missing" ? answer.message : "The paper record could not be read."}</p>
       </Card>
     );
@@ -171,6 +280,7 @@ export function PaperPanel({ api, onLoggedOut }: { api: DashboardApi; onLoggedOu
   return (
     <Card title="Paper trading">
       {badges}
+      {runner}
       <p className="note">
         Rule: {p.rule}. Paper money {rupees(p.capital)}, costs included, dividends not counted. Prices up to{" "}
         {day(p.newestPrices)}.
@@ -196,6 +306,7 @@ export function PaperPanel({ api, onLoggedOut }: { api: DashboardApi; onLoggedOu
                   <th>Slot</th>
                   <th>Share</th>
                   <th>Bought on</th>
+                  <th className="num">Shares</th>
                   <th className="num">Buy price</th>
                   <th className="num">Last price</th>
                   <th className="num">Change</th>
@@ -208,6 +319,7 @@ export function PaperPanel({ api, onLoggedOut }: { api: DashboardApi; onLoggedOu
                     <td>{o.slot}</td>
                     <td>{o.share}</td>
                     <td>{day(o.boughtOn)}</td>
+                    <td className="num">{o.shares ?? NOT_KNOWN}</td>
                     <td className="num">{price(o.buyPrice)}</td>
                     <td className="num">
                       {price(o.lastPrice)}
@@ -220,12 +332,13 @@ export function PaperPanel({ api, onLoggedOut }: { api: DashboardApi; onLoggedOu
                 {p.empty.map((e) => (
                   <tr key={`e${e.slot}`}>
                     <td>{e.slot}</td>
-                    <td colSpan={6}>Empty, {rupees(e.money)} waiting for the next month-end</td>
+                    <td colSpan={7}>Empty, {rupees(e.money)} waiting for the next month-end</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          {p.plan && <PaperPlanView plan={p.plan} />}
           <h3>Paper buys and sells, newest first ({p.history.length})</h3>
           <div className="table-wrap">
             <table className="share-table">

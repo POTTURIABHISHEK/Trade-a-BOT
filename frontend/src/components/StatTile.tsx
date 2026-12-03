@@ -1,8 +1,8 @@
 /*
 StatTile.tsx
 
-WHAT IT DOES : Shows one key fact as a panel that leans slightly in 3D toward the pointer.
-WHY NEEDED   : The most important facts can be read at a glance, each marked as real or sample.
+WHAT IT DOES : Shows one key fact as a panel you can click through to its screen.
+WHY NEEDED   : The most important facts can be read at a glance. Every tile shows real data (owner, 2 Dec 2026).
 CHANGE IT    : when you want the overview panels to look or behave differently.
 BUILD STAGE  : 8 (Controller, dashboard, reports)
 STATUS       : BUILT (stage 8, screens only).
@@ -32,17 +32,15 @@ export function leanBack(event: PointerEvent<HTMLElement>) {
 interface Props {
   label: string;
   value: ReactNode;
-  real?: boolean;
   tone?: "good" | "warn" | "bad";
   href: string;
 }
 
-export function StatTile({ label, value, real, tone, href }: Props) {
+export function StatTile({ label, value, tone, href }: Props) {
   return (
-    <a className={`tile ${tone ?? ""}`} href={href} onPointerMove={leanToward} onPointerLeave={leanBack}>
+    <a className={`tile ${tone ?? ""}`} href={href}>
       <span className="tile-label">{label}</span>
       <span className="tile-value">{value}</span>
-      <span className={real ? "source real" : "source"}>{real ? "Real" : "Sample"}</span>
     </a>
   );
 }

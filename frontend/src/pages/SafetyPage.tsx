@@ -9,7 +9,7 @@ STATUS       : BUILT (stage 8). The Stop switch is real; the limit figures are s
 
 Python works out every figure and whether it blocks. This screen only shows them.
 */
-import { Badge, Card } from "../components/display";
+import { Card } from "../components/display";
 import { StopPanel } from "../components/StopPanel";
 import type { ScreenDataSource } from "../services/screenDataSource";
 import type { Safety } from "../types/screenData";
@@ -19,15 +19,13 @@ export function SafetyPage({ safety, source }: { safety: Safety; source: ScreenD
     <>
       <h1>Safety</h1>
       <StopPanel safety={safety} source={source} />
-      <Card title="Limits (sample figures)">
+      <Card title="Limits set for trading">
         <div className="table-wrap">
           <table>
             <thead>
               <tr>
                 <th>Limit</th>
                 <th>Allowed</th>
-                <th>Now</th>
-                <th>State</th>
               </tr>
             </thead>
             <tbody>
@@ -35,14 +33,15 @@ export function SafetyPage({ safety, source }: { safety: Safety; source: ScreenD
                 <tr key={line.name}>
                   <td>{line.name}</td>
                   <td>{line.limit}</td>
-                  <td>{line.now}</td>
-                  <td>{line.blocking ? <Badge kind="bad">Blocking</Badge> : <Badge kind="plain">Clear</Badge>}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <p className="note">Limits reduce risk. They cannot guarantee a maximum loss.</p>
+        <p className="note">
+          From config/risk_limits.toml. How much of each limit is used today is shown once live trading is switched on;
+          nothing trades now. Limits reduce risk. They cannot guarantee a maximum loss.
+        </p>
       </Card>
     </>
   );

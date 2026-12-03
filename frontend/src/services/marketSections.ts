@@ -8,7 +8,7 @@ BUILD STAGE  : 8 (Controller, dashboard, reports)
 STATUS       : BUILT (screen text only). Written by hand from docs/MARKET_SECTIONS_PLAN.md (approved
                30 Nov 2026). It is not live and holds no market figures.
 */
-export const AS_OF = "2 Dec 2026";
+export const AS_OF = "3 Dec 2026";
 
 export interface MarketSection {
   title: string;
@@ -66,13 +66,13 @@ export const MARKET_SECTIONS = {
   longterm: {
     title: "Long term",
     covers: "Held for months to years. Shares first; index funds and ETFs later.",
-    state: "Information only",
+    state: "Paper trading",
     today: [
       "Every share in the saved NSE files, 2016 to the latest saved day: returns over 1, 3, 5 and 10 years beside NIFTY.",
       "Year by year, with dividends from NSE's record (2016-2024), largest fall, price swing and traded value.",
       "Figures that cross a price break we cannot explain are shown as not known.",
       "Deciding factors on each share page (technical, results, management calls, news), each with its reason. No verdict: the draft rule did not pass its 2017-2024 test.",
-      "Paper trading panel: the chosen momentum strategy on Rs 1 lakh of paper money from the 30 Nov 2026 close, beside NIFTY. Paper only, no real orders.",
+      "Paper trading, automatic: the chosen momentum strategy (top 10, hold 6 months) on Rs 1 lakh of paper money from the 30 Nov 2026 close, beside NIFTY. The dashboard downloads NSE's daily files and books the paper buys and sells every weekday evening, and shows the plan for the next month-end. Paper only, no real orders.",
     ],
     willShow: ["Company results, debt and profit", "Who owns the company", "Index funds and ETFs"],
     stillNeeded: [
@@ -80,7 +80,7 @@ export const MARKET_SECTIONS = {
       "Who owns the company (shareholding): no permitted source is saved yet",
       "Conference-call and meeting transcripts: none saved yet (filed by companies with the exchange)",
       "Splits, bonuses and dividends after 2024: NSE's 2025-2026 company-action record is not saved yet",
-      "Money rules for long holdings, then a written selection rule that passes its test, before any suggestion",
+      "Real orders: the paper period, your money limits, and Kotak order code checked by you (docs/TRADING_AUTOMATION_PLAN.md section 4)",
     ],
   },
   ipo: {

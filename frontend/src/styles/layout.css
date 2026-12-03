@@ -12,7 +12,7 @@ body:has(.background) { background: transparent; }
 .centre { min-height: 100vh; display: flex; flex-direction: column; gap: 16px; align-items: center; justify-content: center; margin: 0; padding: 16px; text-align: center; }
 
 .shell { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100vh; }
-.sidebar { position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; padding: 20px 14px; background: rgba(9, 13, 22, 0.86); border-right: 1px solid var(--line); backdrop-filter: blur(14px); }
+.sidebar { position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; padding: 20px 14px; background: rgba(9, 13, 22, 0.86); border-right: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 11px; padding: 0 6px 22px; }
 .brand span span, .app-name, .app-sub { display: block; }
 .app-name { font-weight: 650; letter-spacing: -0.01em; white-space: nowrap; }
@@ -74,3 +74,7 @@ main { padding-bottom: 56px; }
   .scene-label:not(.picked) { display: none; }
   .stage { height: 380px; }
 }
+
+/* Plain background for every screen except 3D agents: drawn once, nothing moves, so long pages scroll smoothly. */
+.background.plain { background: radial-gradient(1200px 600px at 75% -10%, rgba(90, 162, 255, 0.10), transparent 60%),
+  radial-gradient(900px 500px at 0% 110%, rgba(62, 207, 142, 0.05), transparent 60%), var(--bg); }

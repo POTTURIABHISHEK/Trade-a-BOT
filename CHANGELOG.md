@@ -12,6 +12,16 @@ baseline below lists by file date (not by line) what is new on 2 Dec 2026 and wh
 - Research tools write a plan in `docs/CLIMATE_TEST_PLAN.md` BEFORE the run, and a result doc after.
 - Never committed: `data/` (Kotak data is for personal use only), `.env` (dashboard password), any key.
 
+## 3 Dec 2026: Gemini reads each IPO's document; the IPO panel keeps score of its own verdicts
+
+- Owner: "do all the upgrades possible" with the Gemini key. New `ipo_analysis/ipo_ai_review.py`: on every Refresh
+  Gemini reads each open or coming IPO's official document once and scores the judgement points; a score or red flag
+  counts only when its exact quote is found in the document. Code-rule scores and the owner's card win. Also a live
+  check (subscription by category, anchors; needs Google Search on the key) and a plain-words verdict.
+- New `ipo_analysis/ipo_track_record.py`: the verdict at close against the listing-day prices in NSE's daily file.
+- Subscription from news headlines now reads "booked 47x" wording and shows its time; the saved page's figure says
+  when the page was saved. Rules: `docs/IPO_ANALYSIS_PLAN.md` section 11.
+
 ## 3 Dec 2026: Gemini replaces OpenAI; news veto on paper entries, authorised sources only
 
 - Owner: use only Gemini (`gemini-3.5-flash-lite`, key `GEMINI_API_KEY` in `.env`), remove OpenAI from the code, use
@@ -25,6 +35,50 @@ baseline below lists by file date (not by line) what is new on 2 Dec 2026 and wh
   candidate is bought instead). No trigger, or Gemini down: nothing blocked. Rules in `docs/NEWS_PLAN.md`.
 - Live IPO drafts (`ipo_analysis/live_ipos.py`) now use Gemini; a score whose source is not an authorised site that
   Google really read counts as not scored. Screens say "Gemini draft". `openai_gateway.py` removed.
+
+## 3 Dec 2026: long-term paper trading runs by itself and shows its plan
+
+- Owner: the long-term section only showed shares and never traded. Cause: the paper trader ran only when Long Term
+  Paper Trading.bat was double-clicked, so the 30 Nov NSE files were never downloaded and no paper buy was booked.
+- New `long_term/paper_auto.py` (download NSE's daily files, then the paper step; state in
+  `data/long_term/paper/run_state.json`). The dashboard runs it at start and every weekday after 19:15, and the Long
+  term page has **Run paper trading now**. Plan: `docs/TRADING_AUTOMATION_PLAN.md`.
+- The page shows the plan for the next month-end (due sells, would-buy list with whole shares) and shares per open
+  position. The rule and the ledger are unchanged. First run: 10 paper buys at the 30 Nov close.
+- Still paper only: no order reaches Kotak. What real orders need is in the plan, section 4.
+
+## 3 Dec 2026: short-term loop (research only): nothing meets the 90% rule; short term stays not traded
+
+- Owner: bullish and bearish short-term strategies, shares and NIFTY options, built the F&O way. Plan
+  `docs/SHORT_TERM_LOOP_PLAN.md`, rounds ST1-ST2 `docs/SHORT_TERM_LOOP_LOG.md`, tool `tools/short_term_loop.py`
+  (split-safe share prices from NSE's previous close; real option prices at both ends).
+- Shares: 0 of 19,104 cells kept; 90%+ won only with a 1-1.5% target and no stop, which loses in 2019 and 2022.
+  Options held 1-3 days: 0 of 3,924 cells. Intraday round IN5 (split by the in-day call): 2.27% a month, below F&O.
+- Intraday round IN13 (`tools/intraday_in13.py`): calendar effects and pair trades on shares, with a real-bar check
+  and a shuffled-label chance check: 0 cells kept.
+- Intraday round IN12 (`tools/intraday_in12.py`): the IN11 losses. On real 15-minute bars the trades win 84-86%
+  and make about nothing; every stop makes them lose; not an edge to trade.
+- Intraday rounds IN10 / IN11 (`tools/intraday_in10.py`): shares separated into 18 segments first; IN11 kept 21
+  cells (91.6% won, every year +) but 2.50% a month and about zero at stress costs on 2022-24: fails.
+- Intraday round IN9 (`tools/intraday_in9.py`, `docs/INTRADAY_NEW_RESULT_IN9.md`): intraday share trades from
+  the NSE daily files 2016-2026, 19,080 cells, 0 kept; gap-down rebound buys only win in crash years.
+- Intraday round IN8 (`tools/intraday_in8.py`, `docs/INTRADAY_NEW_RESULT_IN8.md`): stock-option spreads on gap
+  days, 0 kept (best 75% won); morning budget by worst case 3.07% a month with a losing year: fails.
+- Intraday round IN7 (`tools/intraday_in7.py`, `docs/INTRADAY_NEW_RESULT_IN7.md`): BANKNIFTY options, never
+  used before. 48 expiry-day cells; 5.86% a month with the old weekly BANKNIFTY expiries, 2.83% on today's
+  calendar (monthly only): fails. ROI follows the number of expiry mornings; SENSEX weekly options not in the data.
+- Intraday part 2 (`docs/INTRADAY_NEW_PLAN.md`, `tools/intraday_new.py`): five new families (option OI walls,
+  put-call ratio, NIFTYBEES last hour, VWAP stretch, relative strength), 17,484 cells: only expiry-day option cells
+  kept (2.50% a month); shares under 80% won. Old tools checked: no untested strategy or uncopied data.
+
+## 3 Dec 2026: intraday loop (research only): no intraday system passes; intraday stays watch only
+
+- Owner: intraday must meet the F&O conditions with a better ROI, using the F&O method and rules, for shares and
+  NIFTY options. Plan written first (`docs/INTRADAY_LOOP_PLAN.md`), rounds IN1-IN4 (`docs/INTRADAY_LOOP_LOG.md`),
+  tool `tools/intraday_loop_in.py`, verdict `docs/INTRADAY_LOOP_FINAL.md`.
+- Shares: 0 of 7,008 cells reach 90% won. Options: expiry-morning call spreads passed 2022-24 but failed 2025-26
+  twice (weekday stand-in broken by NSE's Tuesday expiry; stacking 8-14 spreads a morning). With the 1-lot /
+  Rs 31,500 rule on the morning: 4.65% a month in 2022-24 (F&O 5.56%), 0.82% in 2025-26. Nothing approved.
 
 ## 2 Dec 2026: every segment tested as deployed; business rules enforced
 

@@ -25,6 +25,7 @@ const PATHS = {
   motion: "M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h8",
   lock: "M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3",
   alert: "M12 4l9 16H3zM12 10v4M12 17h.01",
+  looks: "M12 3a9 9 0 1 0 0 18c1.1 0 1.5-.8 1.5-1.5 0-1-1-1.3-1-2.3 0-.8.7-1.2 1.5-1.2H16a5 5 0 0 0 5-5c0-4.4-4-8-9-8zM7.5 11h.01M10 7.5h.01M14.5 7.5h.01",
 } as const;
 
 export type IconName = keyof typeof PATHS;

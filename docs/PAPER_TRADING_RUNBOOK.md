@@ -9,7 +9,7 @@ hidden, and never saved.
 |---|---|---|
 | Intraday (shares) | Watch only | No share strategy has passed its test; the in-day day call runs inside Live Paper Day |
 | F&O | Yes: round-W1 system, Rs 1.5 lakh | **Live Paper Day.bat**, every market day |
-| Long term | Yes: momentum top 10, Rs 1 lakh, 6-month hold | **Long Term Paper Trading.bat**, after the close (downloads NSE's daily files first, owner-approved 2 Dec 2026) |
+| Long term | Yes: momentum top 10, Rs 1 lakh, 6-month hold | **Automatic** while the dashboard is open: at start and every weekday after 19:15 (NSE's daily files first, owner-approved 2 Dec 2026), or **Run paper trading now** on the Long term page, or **Long Term Paper Trading.bat** (docs/TRADING_AUTOMATION_PLAN.md) |
 | Short term (swing) | No | Round 1: 0 of 6 versions met the target |
 
 **Paper trading preflight.bat** shows all four in one list.

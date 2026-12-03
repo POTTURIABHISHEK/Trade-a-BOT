@@ -10,13 +10,14 @@ STATUS       : BUILT (stage 8): password only. Python checks it; the password is
 The words beside the login box say only what is true of the tool today.
 */
 import { useState, type FormEvent } from "react";
-import { Background } from "../components/Background";
+import { LookBackground } from "../components/LookBackground";
+import type { LookName } from "../services/looks";
 import { Icon } from "../components/Icon";
 import { Logo } from "../components/Logo";
 import { leanBack, leanToward } from "../components/StatTile";
 import type { DashboardApi } from "../services/dashboardApi";
 
-export function LoginPage({ api, moving, onLoggedIn }: { api: DashboardApi; moving: boolean; onLoggedIn: () => void }) {
+export function LoginPage({ api, moving, onLoggedIn, look = "horizon" }: { api: DashboardApi; moving: boolean; onLoggedIn: () => void; look?: LookName }) {
   const [password, setPassword] = useState("");
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -39,7 +40,7 @@ export function LoginPage({ api, moving, onLoggedIn }: { api: DashboardApi; movi
 
   return (
     <>
-      <Background moving={moving} />
+      <LookBackground look={look} moving={moving} />
       <div className="login-page">
         <section className="login-intro">
           <Logo size={64} />

@@ -137,3 +137,111 @@ No OpenAI key could be bought, so section 7 was put on hold (its code stays; sin
   and fundamentals gate. It is shown as **Quick**. Under 30 points: **Not rated**, which counts as AVOID.
 - The owner's `scorecard.toml` always wins; code-rule scores only fill the metrics it leaves empty (marked
   "[from saved page]"). The site's figures are not checked against the prospectus.
+
+## 9. Official figures from SEBI, fetched by the tool (owner's decision, 2 Dec 2026)
+The owner asked for IPO data to load from the internet from verified sources, not only from saved pages. Chosen:
+**SEBI's own filings**, plus asking ipoindex for written permission (section 8 switch).
+- **Source:** sebi.gov.in, "Filings > Public Issues > Red Herring Documents filed with ROC"
+  (`HomeAction.do?doListing=yes&sid=3&ssid=15&smid=11`). Each row links the issue's **abridged prospectus** PDF.
+  SEBI's robots.txt does not block these paths. No terms page forbidding automated access could be found (checked
+  2 Dec 2026); the tool still reads slowly: first two listing pages only, 3 seconds between requests, a plain
+  browser name, no cookies, no personal details. Only HTTPS links on sebi.gov.in are opened.
+- **Which IPOs:** only those in the live list (open or coming), matched by company name. SME issues are filed with
+  the exchanges, not SEBI, so they are not found here and still need their ipoindex page.
+- **What is read** (`ipo_analysis/sebi_filings.py`), from the "Summary of Restated Financial Information" table:
+  revenue from operations, restated profit after tax, EBITDA, net worth, total borrowings, for each full financial
+  year, and the part-year when shown. Units (millions, lakhs, crore) are turned into crore. From these: debt to
+  equity and ROE (latest year), EBITDA margin by year. From "Objects of the Offer": each use and its amount.
+  A row is used only when the number of figures equals the number of periods in the heading; otherwise it stays
+  **not known**. Nothing is guessed.
+- **Scoring:** the same code rules as section 8 (`auto_score.py`), source shown as the SEBI PDF and its date. Where
+  both a saved ipoindex page and the SEBI document give a financial figure, **SEBI's wins** (it is the official
+  filing); subscription, GMP and lot still come from ipoindex pages.
+- Each PDF is downloaded once into `data/ipo/<folder>/sebi_abridged_prospectus.pdf` with `sebi_source.json`
+  (link, date, size) and is not fetched again. Refresh on the New IPOs screen runs it; `sebi_auto_fetch` in
+  `config/ipo_sources.toml` can switch it off.
+- Not tested on past IPOs. The figures are read by code from a PDF table; the card shows the page source so the owner
+  can check them.
+- **SME issues** (owner, 2 Dec 2026: "take the data from other authentic sources"): SME prospectuses are filed with
+  NSE Emerge or BSE SME, not SEBI. BSE blocks automated readers and NSE's terms forbid automated access, so the tool
+  does not fetch from them. The owner downloads the RHP PDF once in the browser (from the exchange's or the lead
+  manager's page) into `data/ipo/inbox`. On Refresh, every PDF there is matched to an open or coming IPO by the
+  company name on its first pages (only an exact, single match is used) and read with the same rules as the SEBI
+  document. The source shown is "prospectus PDF you saved (file name)". A file whose name matches no IPO is left out.
+- **SME figures copied from the offer document** (owner, 3 Dec 2026: "Vishwas and other SME data need to be
+  filled, from the PDF or other authentic websites"). Full SME RHPs (300-450 pages) lay their tables out too
+  differently for code to read safely (numbers split by spaces, standalone and consolidated mixed), so the figures
+  are copied by hand, exactly as printed in Rs lakh, into `data/ipo/<folder>/offer_document.json` with the page of
+  each table, the document's date and link, and who copied it. `ipo_analysis/offer_documents.py` works out every
+  ratio (EBITDA margin, debt to equity, ROE, P/E, P/B, issue size) the same way for each IPO; ratios are never copied.
+  The PDF is kept beside it as `offer_document.pdf`. Allowed sources, in this order: the exchange filing, the
+  company's own website, the issue's lead manager, a SEBI-registered broker's copy; the cover page and CIN are
+  checked against the IPO first. A draft (DRHP / Draft Prospectus) is used only when no final document is found,
+  and its date says so on the card. First four (3 Dec 2026): Vishwas Refoils (RHP, company website), A J Packaging
+  (RHP, lead manager's website), Shreyas Fabtech (RHP, Kotak Neo copy), Shree Balajee Tapes (Draft Prospectus,
+  Kotak Neo copy).
+- **SME documents found and read by the tool** (owner, 3 Dec 2026: "automate the SME data").
+  1. *Find* (`ipo_analysis/sme_documents.py`): SEBI's rules make the issue's lead manager publish the offer
+     document on its own website. On Refresh the tool reads the lead managers' "offer documents" pages listed in
+     `config/ipo_sources.toml` (`sme_lead_manager_pages`), picks the company's links (by the link's words, its
+     address, or the company heading above it; a company's own page on the same site is followed once), skips
+     abridged versions, addenda, adverts and notices, and prefers the final Prospectus, then the RHP, then the draft.
+     It downloads the best one, and keeps it only if it has 100+ pages and its cover names the company; the kind is
+     taken from the cover, not the link. robots.txt is obeyed, one request every 3 s, PDFs at most 40 MB.
+     nseindia.com and bseindia.com are never read. Switch: `sme_auto_fetch` (owner decides). A PDF the owner saves
+     into `data/ipo/inbox` is always used, switch or not.
+  2. *Read* (`ipo_analysis/sme_reader.py`): finds the RESTATED profit and loss and assets and liabilities
+     summaries, the EPS and NAV under "Basis for Issue Price", the shares on the cover, the uses table and the risk
+     headings. A figure is used only if every check passes: one figure per period in each row, profit below revenue,
+     and profit / EPS giving the same share count as net worth / NAV (within 12%). Otherwise nothing is used,
+     `offer_document_problem.json` says why and the screen shows it. Figures copied by hand are never overwritten.
+  3. Checked on the four documents of 3 Dec 2026: the code reads the same revenue, profit, EPS, NAV, borrowings and
+     shares as the hand copy for all four (net worth within one rounding paisa). On the live pages it found the RHP
+     of Vishwas (Cumulative Capital), A J Packaging (D & A) and Shreyas (Gretex). Not found: Shree Balajee (its lead
+     manager's page loads its list by script).
+
+## 10. Works from the internet by itself, every day (owner, 2 Dec 2026)
+The owner: "make it work on the net... after the day changes... get the score and news as well while trading".
+Before this, the list of IPOs (which exist, dates, price band) came only from the ipoindex home page saved by hand,
+so new IPOs never appeared after the day changed. Now:
+- **New main-board IPOs are found on SEBI** (`sebi_filings.discover`): every row in SEBI's red-herring list filed in
+  the last 30 days that is not yet known is added, with its official bid dates read from its abridged prospectus
+  ("BID/OFFER OPENS ON ... CLOSES ON ..."). IPOs whose bidding has closed are dropped. Price band and lot are not in
+  the filing ("[●]"); they stay **not known** unless a saved ipoindex page or a news headline gives them.
+- **News per IPO** (`ipo_analysis/ipo_news.py`): Google News RSS search for `"<company>" IPO`, the same approved feed
+  kind as docs/NEWS_PLAN.md (titles and links only, no key). The newest 8 headlines from the last 30 days are kept
+  in `data/ipo/<folder>/news.json` with their source and time, and scored with the news word list for reading only.
+  A headline that states a price band ("price band ... Rs X to Rs Y") fills an unknown price band, marked
+  "from a news headline". A headline that states a subscription figure is shown as "news says", never used in the
+  score (the score needs the final day's official figures).
+- **Refresh runs by itself**: when the dashboard starts, then every 60 minutes, and right after the India date
+  changes. The Refresh button still works at any time. One SEBI list read per refresh; PDFs only once each.
+- Not available online without permission: live subscription by category, GMP, SME documents (sections 8 and 9).
+- Not tested on past IPOs; news never changes a rating.
+
+## 11. Gemini reads the documents; the panel keeps score of its own verdicts (owner, 3 Dec 2026)
+The owner: "do all the upgrades possible" with the Gemini key. Code: `ipo_analysis/ipo_ai_review.py` and
+`ipo_analysis/ipo_track_record.py`, run by every Refresh. Settings: `ai_*` in `config/ipo_sources.toml`.
+- **Gemini reads the official document** (SEBI abridged prospectus, or the SME offer document) once per document and
+  scores the judgement points the code rules cannot: management, related parties, litigation, auditor, peers,
+  industry, competitive advantage, cash flow. Not from a document: subscription, GMP, anchors, market mood, liquidity.
+- **Every score and red flag needs an exact quote** from the document. Code looks for the quote in the document's text
+  (letters and digits only, so PDF line breaks do not matter; at least 4 words). A quote not found means the score or
+  flag is thrown away and listed as such on the screen. This proves the fact is in the document; it does not prove
+  the judgement is right.
+- **Order of trust**: the owner's `scorecard.toml` (Gemini is not asked at all) > code-rule scores from the official
+  figures > Gemini's checked scores > nothing. Gemini's red flags count like any other red flag.
+- **Live check** (Gemini with Google Search, authorised sites only): latest subscription by category and the anchor
+  investors. Shown for reading; only the anchor score counts, and only with an authorised source Google really read.
+  On the current key Google Search is refused (no search quota), so the screen says the check was not done.
+- **Plain words**: Gemini explains each verdict in 3 or 4 sentences from the score itself; made again only when the
+  verdict changes; refused if it states the other decision. Reading only.
+- **Limits**: 30 Gemini requests a day for the IPO panel (apart from news and paper trading), 3 documents a refresh.
+- **Track record**: when bidding closes, the panel's last verdict is recorded in `data/ipo/track_record.json`; on the
+  listing day the share's opening and closing prices come from NSE's official daily file (bhavcopy, by company name)
+  and are compared with the issue price (top of the band). A verdict is frozen once its listing is found. The screen
+  shows "How past verdicts did" with the average first-day gain of APPLY and AVOID verdicts. Shares listed only on
+  BSE are not found.
+- Still not covered: official live subscription (the exchanges do not allow tools to read it), GMP (no official
+  source), and a test of the limits on past IPOs (the track record builds the data for it, one IPO at a time).
+

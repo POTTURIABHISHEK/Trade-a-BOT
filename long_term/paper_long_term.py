@@ -9,6 +9,8 @@ WHY NEEDED   : Owner (2 Dec 2026): "do the paper trading". Backtests can flatter
 CHANGE IT    : only by changing docs/LONG_TERM_FACTORS_PLAN.md section 13 first. Rows already written are never changed.
 BUILD STAGE  : 5 (paper)
 STATUS       : BUILT. PAPER ONLY: no broker, no orders, not a suggestion to buy or sell.
+               3 Dec 2026: the dashboard runs it by itself every weekday evening (long_term/paper_auto.py) and it
+               writes the plan for the next month-end (docs/TRADING_AUTOMATION_PLAN.md). The rule is unchanged.
 RUN          : python -I long_term/paper_long_term.py   (rebuilds the price table when new daily files are saved,
                about 15 minutes; otherwise seconds)
 """
@@ -243,7 +245,55 @@ def summary(state: dict, rows: list, m: dict) -> dict:
                        "money": float(r["money"]),
                        "change": float(r["change"]) if r["change"] not in ("", None) else None, "why": r["why"]}
                       for r in reversed(rows)]
+    for o, slot in zip(out["open"], [s for s in state["slots"] if s["pos"]]):
+        o["shares"] = whole_shares(slot["pos"]["money_in"], slot["pos"]["entry"])
     return out
+
+
+# ---------- the plan (docs/TRADING_AUTOMATION_PLAN.md section 2): shown only, never booked ----------
+
+def whole_shares(money: float, at: float) -> int:
+    """Whole shares the money buys at the price (the paper record keeps exact money, as the backtest did)."""
+    return int(money // at) if at and at > 0 and np.isfinite(at) else 0
+
+
+def month_end_of(day: date) -> date:
+    nxt = date(day.year + day.month // 12, day.month % 12 + 1, 1)
+    return nxt - timedelta(days=1)
+
+
+def next_decision(processed_through: str | None, start: date = START) -> date:
+    """The calendar month-end of the next paper decision not yet booked (the first is the START month-end)."""
+    if not processed_through:
+        return month_end_of(start)
+    return month_end_of(date.fromisoformat(processed_through) + timedelta(days=1))
+
+
+def plan(state: dict, m: dict, stopped=None) -> dict:
+    """What the paper system will do at the next month-end close: shares due to be sold, and the shares the rule
+    would buy if the month ended on the newest saved day (the real pick is made on the month-end close)."""
+    newest = m["dates"][-1]
+    decide = next_decision(state["processed_through"])
+    names, i = list(m["names"]), len(m["dates"]) - 1
+    due = [{"share": s["pos"]["share"], "boughtOn": s["pos"]["day"]} for s in state["slots"]
+           if s["pos"] and months_between(date.fromisoformat(s["pos"]["day"]), decide) >= HOLD_MONTHS]
+    free = [s["money"] for s in state["slots"] if s["pos"] is None]
+    free += [s["pos"]["money_in"] * s["pos"]["last"] / s["pos"]["entry"] * (1 - COST) for s in state["slots"]
+             if s["pos"] and months_between(date.fromisoformat(s["pos"]["day"]), decide) >= HOLD_MONTHS]
+    held = {s["pos"]["share"] for s in state["slots"] if s["pos"]} - {d["share"] for d in due}
+    picks = []
+    if not stopped and free:
+        queue = [j for j in candidates(m, i) if names[j] not in held][:len(free)]
+        for j, money in zip(queue, free):
+            at = float(m["close"][i, j])
+            picks.append({"share": str(names[j]), "price": round(at, 2), "money": round(money * (1 - COST), 2),
+                          "shares": whole_shares(money * (1 - COST), at)})
+    return {"decisionMonthEnd": decide.isoformat(), "pricesFrom": newest.isoformat(), "dueToSell": due,
+            "slotsToFill": len(free), "wouldBuy": picks,
+            "stopped": stopped or "",
+            "note": ("The paper system decides on the last trading day of the month, at the close, and books it once "
+                     "the next day's prices are saved. 'Would buy' uses the newest saved prices, so it can change "
+                     "until then. Paper only: not a suggestion to buy or sell.")}
 
 
 def report(sm: dict) -> str:
@@ -272,7 +322,22 @@ def report(sm: dict) -> str:
         out.append(f"| {r['day']} | {r['action']} | {r['share']} | {r['price']:,.2f} | Rs {r['money']:,.0f} | "
                    f"{pc(r['change']) if r['change'] is not None else ''} | {r['why']} |")
     out += ["", "Costs 0.3% on each buy and sell are included. Dividends are not counted.", ""]
-    return "\n".join(out)
+    return "\n".join(out + plan_lines(sm.get("plan")))
+
+
+def plan_lines(pl: dict | None) -> list:
+    if not pl:
+        return []
+    out = ["## Paper plan for the next month-end", "",
+           f"Next decision: last trading day of {date.fromisoformat(pl['decisionMonthEnd']):%B %Y}. {pl['note']}", ""]
+    if pl["stopped"]:
+        out += [f"The Stop switch is ON ({pl['stopped']}): no new paper buy will be made.", ""]
+    out.append("Due to be sold then: " + (", ".join(d["share"] for d in pl["dueToSell"]) or "none") + ".")
+    if pl["wouldBuy"]:
+        out += ["", f"Would buy for {pl['slotsToFill']} slot(s), on prices of {pl['pricesFrom']}:", "",
+                "| Share | Price | Slot money | Whole shares |", "|---|---|---|---|"]
+        out += [f"| {w['share']} | {w['price']:,.2f} | Rs {w['money']:,.0f} | {w['shares']} |" for w in pl["wouldBuy"]]
+    return out + [""]
 
 
 # ---------- main ----------
@@ -312,6 +377,7 @@ def main() -> int:
     append_rows(rows)
     save_state(state)
     sm = summary(state, read_rows(), m)
+    sm["plan"] = plan(state, m, stopped)
     REPORT.write_text(report(sm), encoding="utf-8", newline="\n")
     tmp = DASHBOARD.with_suffix(".tmp")
     tmp.write_text(json.dumps(sm, indent=1), encoding="utf-8")

@@ -2,14 +2,15 @@
 dashboardApi.ts
 
 WHAT IT DOES : Sends the screens' requests to the Python tool on this PC: log in, status, Stop and resume, and
-               reading the saved long-term facts, long-term paper trading and IPO ratings.
+               reading the saved long-term facts, long-term paper trading and IPO ratings, and starting a
+               long-term PAPER trading run.
 WHY NEEDED   : One place handles failures, so no screen ever treats a missing answer as success.
 CHANGE IT    : when Python gains a new request.
 BUILD STAGE  : 8 (Controller, dashboard, reports)
 STATUS       : BUILT (stage 8). It talks only to the address the screens came from.
 */
 import type { IpoList } from "../types/ipoData";
-import type { LongTermAnswer, LongTermCompany, LongTermList, LongTermPaper } from "../types/longTermData";
+import type { LongTermAnswer, LongTermCompany, LongTermList, LongTermPaper, PaperRunState } from "../types/longTermData";
 import type { SystemStatus } from "../types/screenData";
 
 export interface RequestResult {
@@ -28,6 +29,8 @@ export interface DashboardApi {
   longTermList(): Promise<LongTermAnswer<LongTermList>>;
   longTermCompany(symbol: string): Promise<LongTermAnswer<LongTermCompany>>;
   longTermPaper(): Promise<LongTermAnswer<LongTermPaper>>;
+  paperRunState(): Promise<LongTermAnswer<PaperRunState>>;
+  paperRun(): Promise<RequestResult>; // starts a long-term PAPER trading run (never an order)
   ipoList(): Promise<LongTermAnswer<IpoList>>;
   ipoRefresh(): Promise<RequestResult>;
 }
@@ -102,6 +105,12 @@ export const dashboardApi: DashboardApi = {
   longTermCompany: (symbol) => read<LongTermCompany>(`/api/longterm/company?symbol=${encodeURIComponent(symbol)}`),
   longTermPaper: () => read<LongTermPaper>("/api/longterm/paper"),
   ipoList: () => read<IpoList>("/api/ipo/list"),
+  paperRunState: () => read<PaperRunState>("/api/longterm/paperrun"),
+  async paperRun() {
+    const reply = await call("/api/longterm/paperrun", {});
+    if (!reply) return { done: false, message: NO_ANSWER };
+    return { done: reply.data["started"] === true, message: String(reply.data["message"] ?? "Not started.") };
+  },
   async ipoRefresh() {
     const reply = await call("/api/ipo/refresh", {});
     if (!reply) return { done: false, message: NO_ANSWER };

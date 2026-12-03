@@ -10,16 +10,17 @@ STATUS       : PARTLY BUILT (stage 8): suggestions, trades, limits and history a
 */
 import type { Snapshot, SystemStatus } from "../types/screenData";
 import type { DashboardApi, RequestResult } from "./dashboardApi";
-import { sampleSnapshot, type Scenario } from "./sampleData";
+import { sampleSnapshot } from "./sampleData";
 
 export interface ScreenDataSource {
   requestStop(reason: string): Promise<RequestResult>;
   requestResume(reason: string, confirmWord: string): Promise<RequestResult>;
 }
 
-/** Sample figures, with the Stop state replaced by what Python reports. No report means "not known". */
-export function screenSnapshot(scenario: Scenario, status: SystemStatus | null): Snapshot {
-  const sample = sampleSnapshot(scenario);
+/** The Stop state Python reports (no report means "not known") and the limits copied from config/risk_limits.toml.
+Only the limits are used from the sample file; no made-up trade or suggestion is shown on any screen. */
+export function screenSnapshot(status: SystemStatus | null): Snapshot {
+  const sample = sampleSnapshot("normal");
   return {
     ...sample,
     safety: { ...sample.safety, stopOn: status?.stopOn ?? null, stopReason: status?.stopReason ?? null },

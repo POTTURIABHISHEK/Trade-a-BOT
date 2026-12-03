@@ -16,6 +16,7 @@ import "./styles/theme.css";
 import "./styles/layout.css";
 import "./styles/components.css";
 import "./styles/motion.css";
+import "./styles/looks.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("the page has no place for the screens");

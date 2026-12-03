@@ -287,6 +287,44 @@ def merge_auto(card: dict, auto: dict) -> tuple:
     return {**card, **extra, "scores": scores, "red_flags": flags}, filled
 
 
+def _news(folder: Path) -> dict:
+    """The IPO's saved news headlines (ipo_analysis/ipo_news.py), or an empty record."""
+    data = _read_json(folder / "news.json")
+    if not isinstance(data, dict):
+        return {"readAt": "", "items": [], "says": {}}
+    return {"readAt": str(data.get("readAt", "")), "items": list(data.get("items", []))[:8], "says": dict(data.get("says", {}))}
+
+
+def _document_problem(folder: Path) -> str:
+    """Why the SME offer document found for this IPO could not be read by code (sme_documents.py), or ''."""
+    data = _read_json(folder / "offer_document_problem.json")
+    figures = folder / "offer_document.json"
+    return str(data.get("reason", "")) if isinstance(data, dict) and not figures.is_file() else ""
+
+
+def _ai_extras(folder: Path) -> dict:
+    """What Gemini added (ipo_ai_review.py): the plain-words verdict, the live check, and the document review's
+    counts. Reading only; the scores Gemini gave are already in the card."""
+    explain, live, review = (_read_json(folder / n) for n in ("ai_explain.json", "live_check.json", "ai_review.json"))
+    explain, live, review = (x if isinstance(x, dict) else {} for x in (explain, live, review))
+    return {"aiExplanation": str(explain.get("text", "")), "aiLive": {k: live[k] for k in
+                                                                     ("checkedAt", "problem", "subscription", "anchors")
+                                                                     if k in live},
+            "aiReview": ({"document": review.get("document", ""), "reviewedAt": review.get("reviewedAt", ""),
+                          "kept": len(review.get("scores", {})), "dropped": list(review.get("dropped", []))[:20],
+                          "model": review.get("model", "")} if review else None)}
+
+
+def _track_record(base: Path) -> dict:
+    """data/ipo/track_record.json (ipo_track_record.py): past verdicts against their listing-day prices."""
+    data = _read_json(base / "track_record.json")
+    if not isinstance(data, dict) or not isinstance(data.get("ipos"), dict):
+        return {"ipos": [], "summary": {}}
+    rows = sorted(({"folder": k, **v} for k, v in data["ipos"].items() if isinstance(v, dict)),
+                  key=lambda e: str(e.get("listingDate", "")), reverse=True)
+    return {"ipos": rows, "summary": data.get("summary", {})}
+
+
 def load_all(base: Path = IPO_DATA) -> dict:
     """Every IPO in the live list, plus every folder with a card. The owner's scorecard.toml wins over a Gemini
     draft (ai_scorecard.json); the live list's dates and status win over both, being the newest."""
@@ -326,14 +364,20 @@ def load_all(base: Path = IPO_DATA) -> dict:
         result = rate(card)
         result.update(folder=name, scoredBy=scored_by, inLiveList=bool(now_live),
                       subscription=str((now_live or {}).get("subscription", "")),
-                      liveSources=[str(s) for s in (now_live or {}).get("sources", [])])
+                      liveSources=[str(s) for s in (now_live or {}).get("sources", [])],
+                      # False = only the list page is saved; the IPO's own page is needed for a real score
+                      ownPageSaved=bool((now_live or {}).get("detailPage", own.exists())),
+                      foundOnSebi=bool((now_live or {}).get("foundOnSebi")),
+                      priceBandFrom=str((now_live or {}).get("priceBandFrom", "")),
+                      news=_news(base / name), documentProblem=_document_problem(base / name),
+                      **_ai_extras(base / name))
         ratings.append(result)
     order = {"Open": 0, "Upcoming": 1, "Closed": 2, "Listed": 3}
     ratings.sort(key=lambda r: (order.get(r["status"], 4), r["openDate"]))
     refresh = _read_json(base / "refresh_state.json")
     return {"builtAt": datetime.now(timezone.utc).isoformat(timespec="seconds"), "ipos": ratings,
             "problems": problems, "liveFetchedAt": str(live.get("fetchedAt", "")),
-            "refresh": refresh if isinstance(refresh, dict) else None}
+            "refresh": refresh if isinstance(refresh, dict) else None, "trackRecord": _track_record(base)}
 
 
 def build(base: Path = IPO_DATA, say=print) -> Path:

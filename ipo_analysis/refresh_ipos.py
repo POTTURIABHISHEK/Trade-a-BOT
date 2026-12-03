@@ -26,6 +26,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import auto_score                                                         # noqa: E402
 import ipo_scorecard as sc                                                # noqa: E402
 import ipoindex_pages as pages                                            # noqa: E402
+import ipo_news                                                           # noqa: E402
+import offer_documents                                                    # noqa: E402
+import sme_documents                                                      # noqa: E402
+import sebi_filings                                                       # noqa: E402
+import ipo_ai_review                                                      # noqa: E402
+import ipo_track_record                                                   # noqa: E402
 from live_ipos import key_of                                              # noqa: E402
 
 IPO_DATA = ROOT / "data" / "ipo"
@@ -71,6 +77,16 @@ def fetch_pages(inbox: Path, cfg: dict, opener=urllib.request.urlopen, wait=time
         saved += 1
     say(f"Fetched {saved} pages from ipoindex.in (permission: {cfg['ipoindex_permission']}).")
     return saved
+
+
+def status_on(facts: dict, today: date) -> str:
+    """Open, Upcoming, Closed or Listed on `today`, from the dates; the saved word only when dates are missing."""
+    day = today.isoformat()
+    if facts.get("status") == "Listed" or (facts.get("listing_date") and facts["listing_date"] <= day):
+        return "Listed"
+    if facts.get("open_date") and facts.get("close_date"):
+        return "Upcoming" if day < facts["open_date"] else "Open" if day <= facts["close_date"] else "Closed"
+    return facts.get("status", "")
 
 
 def read_inbox(inbox: Path, today: date, keep_days: int) -> tuple:
@@ -124,14 +140,63 @@ def refresh(base: Path = IPO_DATA, cfg: dict | None = None, today: date | None =
             state("running", "Fetching pages from ipoindex.in (with your recorded permission)...")
             fetcher(inbox, cfg, say=say)
         ipos, newest = read_inbox(inbox, today, int(cfg.get("keep_pages_days", 10)))
+        for facts in ipos.values():                 # a page saved days ago: today's state comes from its dates
+            facts["status"] = status_on(facts, today)
+        # official figures from SEBI's filings (plan sections 9 and 10); a SEBI problem never stops the rest
+        official, sebi_note, found_new = {}, "", 0
+        if cfg.get("sebi_auto_fetch", False):
+            state("running", "Reading SEBI's list of new IPOs and their official figures from sebi.gov.in...")
+            try:
+                rows = sebi_filings.listing()
+                new = sebi_filings.discover(rows, ipos, base, today.isoformat(), key_of,
+                                            float(cfg.get("sebi_seconds_between", 3)), say=say)
+                ipos.update(new)
+                found_new = len(new)
+                official = sebi_filings.update({f: x for f, x in ipos.items() if x.get("status") != "Listed"}, base,
+                                               float(cfg.get("sebi_seconds_between", 3)), say=say, rows=rows)
+            except (sebi_filings.SebiError, OSError) as problem:
+                sebi_note = f" SEBI could not be read this time ({problem})."
         if not ipos:
-            raise RefreshError(f"no saved ipoindex pages found in {inbox}. Save https://ipoindex.in/ and each "
-                               "IPO's page there (Chrome: Ctrl+S), then press Refresh again")
+            raise RefreshError(f"no IPO found: SEBI could not be read and no ipoindex pages are saved in {inbox}. Save "
+                               "https://ipoindex.in/ and each IPO's page there (Chrome: Ctrl+S), then press Refresh again")
+        # news headlines for each IPO (plan section 10): reading only, never scored
+        news_said = {}
+        if cfg.get("ipo_news", False):
+            state("running", "Reading the latest IPO news headlines...")
+            news_said = ipo_news.update({f: x for f, x in ipos.items() if x.get("status") != "Listed"}, base, say=say)
+        for folder, said in news_said.items():
+            if said.get("price_band") and not ipos[folder].get("price_band"):
+                ipos[folder]["price_band"] = said["price_band"]
+                ipos[folder]["price_band_from"] = said["band_from"]
+        # prospectus PDFs you saved yourself (SME issues are filed with NSE/BSE): the official document, read the same way
+        saved = sebi_filings.from_saved_pdfs(inbox, {f: x for f, x in ipos.items() if x.get("status") != "Listed"},
+                                             base, say=say)
+        official.update({f: x for f, x in saved.items() if f not in official or not official[f].get("income_by_year")})
+        # SME offer documents: found on the lead managers' pages or in the inbox, read by code (sme_documents.py)
+        sme_live = {f: x for f, x in ipos.items() if x.get("status") != "Listed" and x.get("board") == "SME"}
+        if sme_live:
+            state("running", "Looking for SME offer documents and reading their figures...")
+            try:
+                sme_documents.fetch_new(sme_live, base, cfg, inbox, say=say)
+                sme_documents.read_new(sme_live, base, today.isoformat(), say=say)
+            except OSError as problem:
+                say(f"  SME documents: stopped this time ({problem})")
+        # figures copied from an SME's own offer document (RHP / Prospectus), page by page (offer_documents.py)
+        copied = offer_documents.read_all({f: x for f, x in ipos.items() if x.get("status") != "Listed"}, base, say=say)
+        official.update({f: x for f, x in copied.items() if f not in official or not official[f].get("income_by_year")})
         live, made = [], 0
         for folder, facts in sorted(ipos.items()):
             if facts.get("status") == "Listed":
                 continue
-            facts["source"] = f"ipoindex.in page saved {facts['saved_on']}"
+            facts["source"] = ("SEBI list" if facts.get("found_on_sebi") else
+                               f"ipoindex.in page saved {facts['saved_on']}")
+            if folder in official:                  # the official filing wins for the company's own figures
+                facts.update({k: v for k, v in official[folder].items() if k != "sebi_table" and v})
+                facts["source"] = (f"prospectus PDF you saved ({facts['sebi_link'].split(': ', 1)[-1]})"
+                                   if facts.get("document") == "saved prospectus"
+                                   else facts["document_label"] if facts.get("document") == "offer document"
+                                   else f"SEBI abridged prospectus filed {facts.get('sebi_filed_on', '')}")
+                facts.update(sebi_filings.valuation(facts))
             made_card = auto_score.card(facts, today, facts["saved_on"])
             (base / folder).mkdir(exist_ok=True)
             (base / folder / "auto_scorecard.json").write_text(json.dumps(made_card, indent=1), encoding="utf-8")
@@ -142,14 +207,28 @@ def refresh(base: Path = IPO_DATA, cfg: dict | None = None, today: date | None =
                          "price_band": facts.get("price_band", ""), "lot": facts.get("lot") or 0,
                          "issue_size_crore": facts.get("issue_size_crore") or 0,
                          "subscription": made_card["subscription"], "sources": made_card["sources"],
-                         "folder": folder, "detailPage": facts["detail_page"]})
+                         "folder": folder, "detailPage": facts["detail_page"] or folder in official,
+                         "sebiFiling": facts.get("sebi_link", ""), "foundOnSebi": bool(facts.get("found_on_sebi")),
+                         "priceBandFrom": facts.get("price_band_from", "")})
         (base / "live_list.json").write_text(json.dumps({
-            "fetchedAt": newest.isoformat(timespec="seconds"), "source": "ipoindex.in pages saved by the owner",
+            "fetchedAt": stamp(), "pagesSavedAt": newest.isoformat(timespec="seconds") if newest else "",
+            "source": "SEBI list and filings, news headlines, and ipoindex.in pages saved by the owner",
             "ipos": live}, indent=1), encoding="utf-8")
+        # Gemini reads each official document and checks the subscription and anchors (plan section 11)
+        ai_note = ""
+        if cfg.get("ai_review", False):
+            state("running", "Gemini is reading the IPO documents (each score checked against a quote)...")
+            ai_note = ipo_ai_review.run_cards({f: x for f, x in ipos.items() if x.get("status") != "Listed"}, base,
+                                              cfg, say=say)
+            ipo_ai_review.run_explanations(base, cfg, say=say)
+        # the panel's own past verdicts against the listing-day prices in NSE's official daily files
+        record = ipo_track_record.update(sc.load_all(base)["ipos"], base, today)
         without = [i["company"] for i in live if not i["detailPage"]]
-        message = f"{len(live)} IPOs read from saved pages; {made} scored by code rules."
+        message = (f"{len(live)} IPOs ({found_new} new from SEBI today); {made} scored by code rules; "
+                   f"{sum(1 for i in live if i['sebiFiling'])} with official figures; news read for "
+                   f"{len(news_said)}.{sebi_note}{ai_note} Verdicts on record: {len(record['ipos'])}.")
         if without:
-            message += f" Save the IPO's own page for a fuller score: {', '.join(without)}."
+            message += f" No page or SEBI filing yet (SME issues are not filed with SEBI): {', '.join(without)}."
         state("done", message)
         say(message)
         return 0

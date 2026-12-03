@@ -2,7 +2,8 @@
 web_app.py
 
 WHAT IT DOES : Serves the screens to this PC and answers their requests: log in, status, Stop and resume, the
-               saved long-term facts and paper trading and the saved IPO ratings (read only).
+               saved long-term facts and paper trading and the saved IPO ratings (read only). Starts the
+               long-term PAPER trading run on request (it never sends an order).
 WHY NEEDED   : The password must be checked by Python, not by the browser.
 CHANGE IT    : when you want to add a request the screens can make.
 BUILD STAGE  : 8 (Controller, dashboard, reports)
@@ -29,7 +30,8 @@ COOKIE = "abhi_ai_session"
 MOST_BODY_BYTES = 4096
 SYMBOL = re.compile(r"[A-Z0-9&_-]{1,30}")
 NOT_BUILT = "Long-term facts are not built yet. Double-click Build Long Term Facts, then try again."
-NO_PAPER = "Long-term paper trading has not run yet. Double-click Long Term Paper Trading, then try again."
+NO_PAPER = ("Long-term paper trading has not run yet. Press Run paper trading now (it also runs by itself every "
+            "weekday evening).")
 NO_IPO_RATINGS = "No IPO ratings yet. Fill a scorecard (IPO Analysis, choice 3), then open the dashboard again."
 FILE_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
               ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml",
@@ -49,7 +51,7 @@ class Dashboard(ThreadingHTTPServer):
     daemon_threads = True
 
     def __init__(self, port: int, screens: Path, controls: Controls, logins: Logins, long_term: Path | None = None,
-                 ipo: Path | None = None, ipo_refresh=None, bind: str = ONLY_THIS_PC, public_port: int | None = None):
+                 ipo: Path | None = None, ipo_refresh=None, paper_run=None, bind: str = ONLY_THIS_PC, public_port: int | None = None):
         # bind / public_port: only for the Docker dashboard (docker/serve_dashboard.py), whose port Docker publishes
         # on 127.0.0.1 of this PC only. Everywhere else the server listens on this PC only, as before.
         super().__init__((bind, port), Requests)
@@ -58,6 +60,7 @@ class Dashboard(ThreadingHTTPServer):
         self.long_term = Path(long_term).resolve() if long_term else None     # made by long_term/build_long_term_facts.py
         self.ipo = Path(ipo).resolve() if ipo else None                       # made by ipo_analysis/ipo_scorecard.py
         self.ipo_refresh = ipo_refresh         # starts ipo_analysis/refresh_ipos.py: () -> (started, message)
+        self.paper_run = paper_run             # starts long_term/paper_auto.py: () -> (started, message)
         self.started_with = self.code_stamp()
 
     def code_stamp(self) -> float:
@@ -149,6 +152,11 @@ class Requests(BaseHTTPRequestHandler):
             if wanted is None or not wanted.is_file():
                 return self._refuse(HTTPStatus.NOT_FOUND, NO_PAPER)
             return self._send(HTTPStatus.OK, wanted.read_bytes(), "application/json")
+        if path == "/api/longterm/paperrun":                  # one fixed file, made by long_term/paper_auto.py
+            wanted = folder / "paper" / "run_state.json" if folder else None
+            if wanted is None or not wanted.is_file():
+                return self._reply({"state": "never", "message": "No automatic run yet.", "at": ""})
+            return self._send(HTTPStatus.OK, wanted.read_bytes(), "application/json")
         if path == "/api/longterm/list":
             wanted = folder / "summary.json" if folder else None
         elif path == "/api/longterm/company":
@@ -204,6 +212,11 @@ class Requests(BaseHTTPRequestHandler):
             if self.server.ipo_refresh is None:
                 return self._refuse(HTTPStatus.NOT_FOUND, "Live IPO refresh is not set up.")
             started, message = self.server.ipo_refresh()
+            return self._reply({"started": started, "message": message})
+        if self.path == "/api/longterm/paperrun":
+            if self.server.paper_run is None:
+                return self._refuse(HTTPStatus.NOT_FOUND, "Paper trading runs are not set up here.")
+            started, message = self.server.paper_run()
             return self._reply({"started": started, "message": message})
         try:
             if self.path == "/api/stop":

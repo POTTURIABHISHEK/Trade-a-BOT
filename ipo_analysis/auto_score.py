@@ -17,6 +17,8 @@ GROWTH_WORDS = ("capex", "capital expenditure", "expansion", "plant", "machinery
                 "debt", "repay", "borrowing", "subsidiar", "acquisition", "technology", "capacity", "store",
                 "research", "investment in")
 WORKING_WORDS = ("working capital",)
+NEGATIVE_OPERATING = re.compile(r"negative (?:net )?(?:cash flows?|cash) (?:from|in|used in) operating"
+                                r"|negative operating cash|operating (?:activities|cash flows?)[^.]{0,40}? negative")
 
 
 def _by_year(values: dict) -> list:
@@ -160,9 +162,11 @@ def score(facts: dict, today: date) -> tuple:
 
     # what the page's own risk list admits (the figures behind it are not on the page)
     risks = " ".join(facts.get("risks") or []).lower()
-    if "negative cash flow" in risks or "negative operating cash" in risks:
+    # only OPERATING cash flow counts: negative investing or financing cash flow is normal for a growing company
+    # (Matangi Rubber, 3 Dec 2026: "negative cash flows from investing activities as well as financing activities")
+    if NEGATIVE_OPERATING.search(risks):
         flags.append("negative_operating_cash_flow")
-        put("cash_conversion", 0, "the page lists negative cash flows as a risk")
+        put("cash_conversion", 0, "the risk list says cash flow from operating activities was negative")
     if "working capital" in risks:
         put("working_capital_quality", 0, "the page lists high working-capital needs as a risk")
 
@@ -195,7 +199,8 @@ def card(facts: dict, today: date, saved_on: str) -> dict:
         f"{sub:g}x overall" + "".join(f", {name} {facts[key]:g}x" for name, key in
                                      (("QIB", "qib_times"), ("NII", "nii_times"), ("Retail", "retail_times"))
                                      if facts.get(key) is not None)
-        + (f" (as of {facts['subscription_as_of']})" if facts.get("subscription_as_of") else ""))
+        + (f" (as of {facts['subscription_as_of']}; " if facts.get("subscription_as_of") else " (")
+        + f"from the ipoindex page saved {saved_on})")
     summary = facts.get("about", "")
     if facts.get("lead_manager"):
         summary += f" Lead manager: {facts['lead_manager']}."
@@ -204,7 +209,13 @@ def card(facts: dict, today: date, saved_on: str) -> dict:
             "open_date": facts.get("open_date", ""), "close_date": facts.get("close_date", ""),
             "listing_date": facts.get("listing_date", ""), "issue_size_crore": facts.get("issue_size_crore") or 0,
             "objective": "both", "scored_on": today.isoformat(), "summary": summary.strip(),
-            "red_flags": flags, "scores": scores, "sources": [facts.get("link", "")] if facts.get("link") else [],
-            "scored_by": f"Code rules (ipoindex page saved {saved_on})", "subscription": sub_text,
+            "red_flags": flags, "scores": scores,
+            "sources": [x for x in (facts.get("sebi_link", ""), facts.get("link", "")) if x],
+            "scored_by": (("Code rules (prospectus PDF you saved" if facts.get("document") == "saved prospectus"
+                           else f"Code rules ({facts['document_label']}" if facts.get("document") == "offer document"
+                           else "Code rules (SEBI abridged prospectus filed " + facts["sebi_filed_on"])
+                          + "; ipoindex page saved " + saved_on + ")") if facts.get("sebi_filed_on")
+                         else f"Code rules (ipoindex page saved {saved_on})",
+            "subscription": sub_text,
             "page_strengths": facts.get("strengths", []), "page_risks": facts.get("risks", []),
-            "has_detail_page": bool(facts.get("detail_page"))}
+            "has_detail_page": bool(facts.get("detail_page") or facts.get("sebi_link"))}

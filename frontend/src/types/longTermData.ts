@@ -153,6 +153,7 @@ export interface PaperPosition {
   lastDay: string;
   change: number;
   sellFrom: string;
+  shares?: number; // whole shares the slot's money bought at the buy price
 }
 
 export interface PaperEvent {
@@ -183,4 +184,24 @@ export interface LongTermPaper {
   open: PaperPosition[];
   empty: { slot: number; money: number }[];
   history: PaperEvent[];
+  plan?: PaperPlan;
+}
+
+/** What the paper system will do at the next month-end (long_term/paper_long_term.py plan()). Shown, never booked. */
+export interface PaperPlan {
+  decisionMonthEnd: string;
+  pricesFrom: string;
+  dueToSell: { share: string; boughtOn: string }[];
+  slotsToFill: number;
+  wouldBuy: { share: string; price: number; money: number; shares: number }[];
+  stopped: string;
+  note: string;
+}
+
+/** The automatic paper-trading run (long_term/paper_auto.py). */
+export interface PaperRunState {
+  state: "never" | "running" | "done" | "failed";
+  message: string;
+  at: string;
+  started?: string;
 }
