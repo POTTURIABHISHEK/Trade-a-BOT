@@ -12,6 +12,29 @@ baseline below lists by file date (not by line) what is new on 2 Dec 2026 and wh
 - Research tools write a plan in `docs/CLIMATE_TEST_PLAN.md` BEFORE the run, and a result doc after.
 - Never committed: `data/` (Kotak data is for personal use only), `.env` (dashboard password), any key.
 
+## 4 Dec 2026: Docker files for AWS (paper only)
+
+- Owner: deploy on AWS with Docker, built fresh from the code. New `compose.yaml` (services `dashboard`, `paper-day`,
+  `check`), `deploy/aws/Dockerfile` (targets `app` and `check`; its own `Dockerfile.dockerignore` keeps `.env`, keys,
+  `data/`, `runtime/` and `research/` out), `deploy/aws/serve.py` (dashboard + hourly IPO refresh + evening long-term
+  paper trader, as `Open Dashboard.bat`), `deploy/aws/healthcheck.py`, `deploy/aws/setup_server.sh` (Ubuntu 24.04).
+- The dashboard is published on the server's 127.0.0.1:8891 only and opened through an SSH tunnel: no HTTPS or
+  authenticator login yet, so it is never on the open internet. Steps from SSH to `docker compose ps`: `deploy/README.md`.
+- The old check image (`Dockerfile`, `Docker Check.bat`, `Docker Dashboard.bat`) is unchanged for use on this PC.
+
+## 4 Dec 2026: intraday round IN14, shares on real 15-minute bars (research only)
+
+- Owner: intraday on stocks, not F&O. `research/tools/intraday_in14.py` (local research, not in git) searched breakout / gap /
+  morning-move trades with price stops and 1-2x targets on the 15-minute bars, with a proposed 60%+-won mark (the 90% rule
+  is unchanged). 0 of 4,280 cells kept. Plan and result: `docs/INTRADAY_LOOP_LOG.md` part 7,
+  `docs/INTRADAY_NEW_RESULT_IN14.md`.
+- IN15 (owner: follow the big movers, aim 1-2%): `research/tools/intraday_in15.py`. The big-mover fingerprint holds in
+  2024 but predicts size, not direction; 0 of 1,143 follow cells kept. `docs/INTRADAY_NEW_RESULT_IN15.md`. Fixed: short targets were on
+  the wrong side in the first run; rerun, same verdict.
+- IN16-IN17 big-mover loop (`research/tools/intraday_bigloop.py`): IN17 found fingerprint breakouts with the market
+  +0.6%+ (60-65% won 2022-24); portfolio fails and the best cell lost in 2025-26 (seen in a debug run, disclosed). Loop
+  stopped. `docs/INTRADAY_NEW_RESULT_IN16.md`, `..._IN17.md`.
+
 ## 3 Dec 2026: research kept apart, on this PC only
 
 - Owner: research files are not needed to run the tool; keep them separate and local, but working when needed.

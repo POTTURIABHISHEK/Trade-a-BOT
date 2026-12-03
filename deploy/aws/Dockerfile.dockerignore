@@ -1,0 +1,23 @@
+# Used by deploy/aws/Dockerfile only (BuildKit reads <Dockerfile>.dockerignore next to the Dockerfile).
+# Never in the image: keys, the dashboard password, data (Kotak data: personal use only), run files.
+.env
+.env.*
+**/*.key
+**/*.pem
+data/
+runtime/
+
+# Research (owner, 3 Dec 2026): kept apart on the owner's PC only. Not part of the tool, never pushed or built.
+research/
+
+# Rebuilt inside the image, or not needed to run
+.git/
+.vscode/
+frontend/node_modules/
+frontend/dist/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+*.egg-info/
+.venv/
+*.log

@@ -56,3 +56,11 @@
 
 - IN13 calendar effects (weekday, month part, holidays, expiry week): 0 of 23,364 cells. Pair trades (correlated
   partner, gap difference): 0 kept, best 68% won, 50-63% on 2022-24.
+- IN14 (owner: shares only, not F&O): real 15-minute bars, 144 breakout / gap / morning-move shapes with price stops and
+  1-2x targets, 60%+ won proposal: 0 of 4,280 cells (shuffle 0-3). Moves after the open carry no edge above the
+  cost of a trade (about Rs 250 on Rs 1.5 lakh at stress). Stock 15-minute bars start Jul 2022; Kotak 1-minute only from Jan 2022.
+- IN15 big movers: a fingerprint of 3%+ movers (big gap, 2x volume / range, yesterday 3%+, 3x first-bar volume) holds
+  in 2024 (lift 2.6-3.1x) but says SIZE not direction (same facts top the up and down lists). Following it with a
+  1-2% target: 0 of 1,143 cells.
+- IN16-IN17: the market's direction (buy fingerprint breakouts when the market is +0.6%+) gave 60-65% won in
+  2022-24, but lost in 2025-26 (49% / 42% won; seen by a debug run, disclosed). Loop stopped.

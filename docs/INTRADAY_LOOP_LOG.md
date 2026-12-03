@@ -304,3 +304,133 @@ IN13 result (`docs/INTRADAY_NEW_RESULT_IN13.md`). Fix before the result: NSE wee
 day) got their own weekday label. C1 calendar effects: 23,364 cells, 0 kept (shuffled labels also 0, so no guard
 was needed). P1 pairs: 14,170 pair-days (partner correlation 0.5+), 2,298 cells, 0 kept; best 68% won in the
 find years, falling to 50-63% on 2022-24 (fade the share that gapped more). Final not run.
+
+# Part 7: shares only, real 15-minute bars, a lower win rate with bigger wins (owner 4 Dec 2026: "I like you to do
+# intraday on stocks, not F&O"; not expiry days). Information only: the owner's 90%-won rule is NOT changed; any
+# strategy found here is reported for the owner's decision.
+
+## Round IN14 (4 Dec 2026, before any result)
+
+Why: IN1-IN13 showed that a 90% win rate on shares needs a small target and no stop, so one loss eats ~6 wins
+(IN12). Here the target is the other shape: a stop placed at a price level, a target of 1-2x the risk or the
+close, so wins can be bigger than losses.
+- Data: data/test_results/intraday_new/bars.npz (203 shares, 15-minute bars, 12 Jul 2022 - 27 Nov 2026; slot 0 =
+  09:15). Find Jul 2022 - Dec 2023; confirm 2024; final 2025 - Nov 2026 opened once, only if the portfolio passes.
+- Entry only from bars already closed: the signal is a bar's close, the entry is the NEXT bar's open. Out at the
+  target, the stop (stop first if both are inside one bar; a gap through the stop fills at the bar's open), or the
+  15:15 bar's open. Rs 1.5 lakh per trade (needs intraday margin; same as IN9 / IN12), share charges, slip 0.05% a
+  side (stress 0.10%).
+- O1 opening-range breakout: range = first 1 / 2 / 4 bars (to 9:30 / 9:45 / 10:15). First later bar up to 12:15
+  closing above the range high -> buy (below the low -> short). Stop: the range's other side, or its middle.
+  Target: 1 / 1.5 / 2 x risk, or none (hold to 15:15).
+- G1 gap and first bar: gap from the previous 15:30 close +1-2% / +2-4% / -1-2% / -2-4%; the first bar with the gap
+  or against it; trade with the first bar, or fade it, at 9:30. Stop: the first bar's other end. Targets as O1.
+- R1 move by 10:15: share's move from the open at the 10:15 bar's open +0.75-1.5% / 1.5%+ / -0.75-1.5% /
+  -1.5%+; follow or fade. Stop: the day's low so far (buy) / high so far (short). Targets as O1.
+- Risk over 3% of the entry price -> no trade.
+- Situations (known at entry): every day; NIFTY UP / SIDEWAYS / DOWN (IN10, previous day); VIX under 13 / 13-18 /
+  18+ (previous day); the market so far today (median share move from the open to the entry, up >0.3% / flat /
+  down <-0.3%); each alone and in pairs.
+- Cell marks (proposal for the owner, NOT approved): find 60+ trades, 60%+ won, average win >= average loss,
+  profit at stress; 2024: 30+ trades, 60%+ won, average win >= average loss, profit at stress.
+- Guard, chance: the situation labels are shuffled across days 3 times and the search rerun; kept-by-chance is
+  reported beside the real count.
+- Portfolio: kept cells ranked by find profit a trade at stress; up to 5 a day, one per share. Marks: 60%+ won,
+  worst month >= -20%, drawdown <= 30%, every year profitable, profit at stress, 100+ trades, on Jul 2022 - 2024.
+  ROI shown against F&O's 5.56%.
+
+IN14 result (`docs/INTRADAY_NEW_RESULT_IN14.md`). 144 shapes, 4.69 million simulated trades on the real bars,
+4,280 cells with 60+ find trades. **0 cells kept** (shuffled labels: 0, 0, 3 kept by chance). No shape makes money
+on every day at stress costs: the opening-range breakouts lose about Rs 245 a trade (both periods), close to the
+cost of a trade (charges about Rs 100 + slip about Rs 150 at stress on Rs 1.5 lakh). The best cells (gap days,
+70-79% won with wins larger than losses in Jul 2022-23) fall to 40-55% won in 2024. Only 50 of 4,280 cells profit
+at stress in both periods, 4 of them at 60%+ won in both: no more than chance would give. Finding: on these 203
+shares, price moves after the open carry no stable edge larger than the cost of trading; this is the same wall as
+IN9-IN13, now on real bars and without the 90% mark. Final not run.
+
+## Round IN15: follow the big movers (owner 4 Dec 2026, before any result)
+
+Owner: "check the high-conviction stocks that started the trend the day before; we just need 1-2% from the trade,
+don't aim big; test the big movers' fingerprint; if a stock has it, it needs a trigger, then trade it (follow)".
+Same data, costs, entry-on-next-bar and exit rules as IN14 (real 15-minute bars, 203 shares). Find Jul 2022 - Dec
+2023 (features need 20 days, so from Aug 2022); check 2024; final 2025 - Nov 2026 once, only if the portfolio passes.
+- Daily facts are built from the bars (open, high, low, close, volume a day).
+- **Big mover day** (up): from the 9:30 bar's open, the high later that day (to 15:15) is 3%+ higher. Down: the
+  low is 3%+ lower.
+- **A. Fingerprint (find years only):** the share of big-mover days among stock-days with each fact, against the
+  share on all days (lift). Facts, all known by 9:30: yesterday's move (buckets), where yesterday closed in its
+  range, yesterday's volume vs its 20-day average, yesterday's range vs its 20-day average, yesterday's close
+  above its 20-day high (below its 20-day low), up days in the last 3, today's gap, the first 15-minute bar's
+  volume vs its 20-day average, the first bar's direction. Fingerprint facts = buckets with lift 1.5+ on 300+ find
+  stock-days; a stock-day's score = how many it has. The 2024 lift of the score is reported (does it still pick
+  big movers?).
+- **B. Trades, follow only (buy for up, short for down):**
+  - F1: fingerprint score 2+ / 3+ / 4+ / 5+.
+  - T1 high-conviction trend started yesterday: yesterday +2%+ (or +3%+), closed in the top 20% of its range, with
+    or without volume 1.5x+ its 20-day average (mirror for shorts).
+  - Trigger: (a) the first bar moves the same way -> enter at 9:30; (b) a later bar (to 12:00) closes beyond the
+    first bar's high (low) -> enter at the next bar's open.
+  - Target 1% / 1.5% / 2% (not big); stop 1%, or the first bar's other end (risk over 3% -> no trade); else out at 15:15.
+  - Situations: every day; NIFTY UP / SIDEWAYS / DOWN; market so far up / flat / down.
+- Cell marks (proposal for the owner, the 90% rule unchanged): with a fixed 1-2% target the win and loss sizes are
+  set by the rule, so the mark is 60%+ won AND profit at stress costs: find 60+ trades; 2024 30+ trades.
+- Guard: shuffled situation labels, 3 times. Portfolio as IN14 (5 a day, one per share), marks as IN14 on Jul 2022 - 2024.
+
+IN15 result (`docs/INTRADAY_NEW_RESULT_IN15.md`). A. The fingerprint is REAL and holds in 2024: a score of 3+ picks
+big-up days 2.6x as often as an average day in the find years and 2.6x in 2024 (4+: 3.0x / 3.1x; 5+: 44% of 2024
+days went 3%+ up). BUT the same facts (big gap either way, 2x+ volume or range, yesterday's 3%+ move either way, a
+3x first-bar volume) lead both the up and the down lists: the fingerprint says a stock is about to move BIG, not
+which way. B. Following it: 192 shapes, 1,143 cells, **0 kept** (shuffle 0, 0, 0); every shape loses on every
+day (35-55% won, about -Rs 350 to -450 a trade at stress); only 1 cell profits in both periods. With a 1% stop on
+a stock about to move 3%, the stop is hit about as often as the target. Final not run.
+Correction (4 Dec, same day): the first IN15 run placed SHORT targets on the wrong side (every short booked a loss).
+Fixed in `simulate` and rerun: still **0 kept** (shuffle 3, 1, 0); shorts lose about Rs 130-190 a trade at stress
+instead. The fingerprint part (A) was not affected. IN14 used a different target formula and was checked: correct.
+
+# Part 8: the big-mover loop (owner 4 Dec 2026: "you found a way, run it in a loop with context engineering")
+
+Context carried into every round (docs/INTRADAY_LOOP_CONTEXT.md): the fingerprint picks stocks that will move 3%+
+(2.6-3.1x, holds in 2024) but not the direction; entries at 9:30 with a 1% stop lose (stop hit as often as target);
+costs are about Rs 250 a trade at stress; marks stay the IN15 proposal (60%+ won and profit at stress, find AND
+2024; 90% rule unchanged); a round is written here before it runs; 2025-26 is opened once, only for a passing
+portfolio. Stop rule: stop at the first portfolio that passes Jul 2022 - 2024 (then the final once), or after
+4 rounds (IN16-IN19) with nothing kept; then report the ceiling.
+
+## Round IN16: wait for the direction on fingerprint stocks (before any result)
+
+- Stocks: fingerprint score 2+ / 3+ / 4+ (IN15's up OR down list; both sides allowed, the trigger picks the side).
+- D1 range break: range = first 2 / 4 / 6 bars (to 9:45 / 10:15 / 10:45); the first later bar up to 13:00 that
+  closes beyond it -> next bar's open, that way. Stop: the range's other side, or its middle. Target 1 / 1.5 / 2%,
+  or the 15:15 close.
+- D2 strength confirmed: at the 10:15 / 10:45 bar's open the stock is above its VWAP so far, above its open, and
+  0.5%+ ahead of the market's median move (mirror for shorts). Stop: the low (high) so far. Targets as D1.
+- Risk over 3% -> no trade. Situations, costs, marks, guard and portfolio as IN15.
+
+IN16 result (`docs/INTRADAY_NEW_RESULT_IN16.md`): 192 shapes, 1,176 cells, **0 kept** (shuffle 0, 1, 0). Waiting
+for the direction alone does not pass. But all 7 cells that profit at stress in BOTH periods share one rule: the
+fingerprint stock breaks its early range the SAME way as the market so far (buys with the market up, the short
+with it down); about 50% won, wins larger than losses, Rs 20-340 a trade at stress. New context: the market's
+direction may supply the missing direction.
+
+## Round IN17: fingerprint stock + range break + the market the same way (before any result)
+
+- Stocks: fingerprint 2+ / 3+ / 4+. Range: first 2 / 4 bars; first later bar to 13:00 closing beyond it.
+- Market agreement at that bar (median share move from the open): +0.2% / +0.4% / +0.6% or more for a buy
+  (mirror for a short); the stock must also be ahead of the market (its move from the open larger).
+- Stop: the range's other side or its middle. Target 1.5 / 2%, or the 15:15 close.
+- Situations: every day; NIFTY UP / SIDEWAYS / DOWN (market-so-far is now part of the rule).
+- Marks, guard, portfolio unchanged (60%+ won AND profit at stress, find AND 2024). Also reported, as
+  information only: cells with profit at stress in both periods at any win rate.
+
+IN17 result (`docs/INTRADAY_NEW_RESULT_IN17.md`): 216 shapes, 423 cells, **3 kept**, all "fingerprint 2+ / 3+,
+30-minute range break BUY, market already +0.6%+, stock ahead of the market, stop at the range's middle, target
+1.5-2%": 60-65% won, Rs 130-350 a trade at stress in BOTH Jul 2022-23 and 2024. The shuffle guard does not test
+these (they are "every day" cells; the market rule is inside the trade), so its count (10, 3, 4) means nothing here.
+Portfolio Jul 2022 - 2024: FAIL (0.1% a month, 50.9% won, 2023 lost): the signals bunch on strong-market days, and
+the 5-a-day cap keeps the earliest entries, which are weaker.
+**Disclosure:** while checking the portfolio's trade count, a debug run printed 2025-26 for the best kept cell
+(fingerprint 2+, target 1.5%), i.e. the final period was seen without a passing portfolio. It FAILS there: 2025
+291 trades 49% won -Rs 92 a trade (base); 2026 181 trades 42% won -Rs 267. The 2022-24 edge did not hold.
+**Loop stopped** (rule broken by the look, and the best idea failed out of sample). 2025-26 has now been seen four
+times for intraday. Ceiling: the fingerprint finds big movers; the market's direction helped in 2022-24 only;
+no stock-intraday strategy passes.

@@ -19,6 +19,9 @@ Plan `docs/INTRADAY_LOOP_PLAN.md` (pass marks fixed before any result); rounds `
 | IN10 / IN11 shares, separated first (18 segments) | regime x VIX x share trend, then shapes x situations | 2.50% (91.6% won; 2022-24 1.99%, 0.01% at stress) | not run |
 | IN12 cut the IN11 losses | drop losing cells; stop 1-3% / time exit on real 15-minute bars | real bars: 84-86% won, ~0 net; every stop negative; 1.45% a month 2022-24 | not run |
 | IN13 calendar effects + pair trades (shares) | weekday / month part / holidays / expiry week; correlated pairs | 0 cells (pairs best 68% won, 50-63% on 2022-24) | not run |
+| IN14 shares on real 15-minute bars, wins bigger than losses (60%+ won proposal) | opening-range breakout; gap + first bar; move by 10:15; stops at price levels, 1-2x targets | 0 cells (shuffle 0-3); best cells 70-79% won in 2022-23 fall to 40-55% in 2024; breakouts lose about the cost of a trade | not run |
+| IN15 follow the big movers (shares) | fingerprint of 3%+ movers (gap, volume, range, yesterday move); trend started yesterday; 1-2% target | fingerprint holds in 2024 (2.6-3.1x) but predicts size, not direction; 0 trade cells kept | not run |
+| IN16-IN17 big-mover loop (shares) | fingerprint + wait for range break; + market the same way | IN16 0; IN17 3 cells (60-65% won 2022-24) but portfolio FAIL, and the best cell lost in 2025-26 (seen by a debug run) | seen, fails |
 | F&O round W1, for comparison | | 5.56% | 6.59% |
 
 ## What the loop found

@@ -1,0 +1,80 @@
+# ABHI AI Trader on AWS (4 Dec 2026). Steps from SSH to a running server: deploy/README.md.
+#
+#   docker compose build --pull --no-cache    fresh images from the code (nothing reused)
+#   docker compose up -d                      the dashboard + hourly IPO refresh + evening long-term PAPER trader
+#   docker compose ps                         state and health
+#   docker compose run --rm paper-day         Live Paper Day (asks "yes" and the Kotak key, hidden; start in tmux)
+#   docker compose --profile check run --rm check    every test, the preflight and a dashboard check
+#
+# SAFETY: the dashboard has password login over plain HTTP only (no HTTPS, no authenticator yet), so it is published
+# on the server's 127.0.0.1 ONLY and reached through an SSH tunnel. Do not change the ports line to 0.0.0.0 and do
+# not open port 8891 in the AWS security group. PAPER ONLY: no service here sends an order.
+
+name: abhi-ai-trader
+
+x-trader: &trader
+  image: abhi-ai-trader:latest
+  build:
+    context: .
+    dockerfile: deploy/aws/Dockerfile
+    target: app
+    args:
+      APP_UID: "1000"                     # owner of data/ and runtime/ on the server (ec2-user / ubuntu = 1000)
+  init: true                              # reaps the refresh and paper-run child processes
+  environment:
+    TZ: Asia/Kolkata
+    PUBLIC_PORT: "8891"
+  volumes:
+    - ./.env:/app/.env:ro                 # DASHBOARD_PASSWORD and GEMINI_API_KEY, read-only, never in the image
+    - ./data:/app/data                    # saved prices, IPO files, long-term facts and paper records
+    - ./runtime:/app/runtime              # the Stop switch and run locks
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+services:
+  dashboard:
+    <<: *trader
+    container_name: abhi-ai-trader-dashboard
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8891:8890"             # server's own address only: reach it with  ssh -L 8891:127.0.0.1:8891
+    environment:
+      TZ: Asia/Kolkata
+      PUBLIC_PORT: "8891"
+      AUTO_IPO_REFRESH: "1"               # 0 = off
+      AUTO_PAPER: "1"                     # 0 = off
+
+  paper-day:
+    <<: *trader
+    profiles: ["paper"]                   # only when asked: docker compose run --rm paper-day
+    stdin_open: true
+    tty: true                             # the Kotak key is typed hidden (getpass needs a terminal)
+    restart: "no"
+    command:
+      - sh
+      - -c
+      - >-
+        python -I tools/paper_preflight.py;
+        if [ $$? -ge 2 ]; then echo 'The day was NOT started: fix the STOP lines above.'; exit 2; fi;
+        exec python -I tools/live_paper_day.py --run
+
+  check:
+    <<: *trader
+    profiles: ["check"]                   # only when asked: docker compose --profile check run --rm check
+    image: abhi-ai-trader-check:latest
+    build:
+      context: .
+      dockerfile: deploy/aws/Dockerfile
+      target: check
+      args:
+        APP_UID: "1000"
+    restart: "no"
+    volumes:
+      - ./data:/app/data:ro               # the real files, read-only: the check never changes them
