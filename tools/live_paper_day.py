@@ -27,6 +27,7 @@ import csv
 import getpass
 import io
 import json
+import os
 import sys
 import time
 import traceback
@@ -575,17 +576,45 @@ data/live_day_check/logs/live_paper_day_<day>.log.
 """
 
 
+def read_env_key(env_file: Path, name: str = "KOTAK_CONSUMER_KEY") -> str | None:
+    """Read a secret from .env (or os.environ) without ever logging or printing it."""
+    try:
+        lines = Path(env_file).read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, UnicodeError):
+        lines = []
+    for line in lines:
+        key_name, found, value = line.partition("=")
+        if found and key_name.strip() == name:
+            value = value.strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+                value = value[1:-1]
+            if value:
+                return value
+    return os.environ.get(name, "").strip() or None
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Run today on paper with live Kotak quotes (read-only).")
     parser.add_argument("--run", action="store_true")
+    parser.add_argument("--auto", action="store_true", help="Read KOTAK_CONSUMER_KEY from .env and run without prompts.")
     options = parser.parse_args(argv)
-    if not options.run:
+    if not options.run and not options.auto:
         print(NOTE + "\nAdd --run (or use \"Live Paper Day.bat\") to start.")
         return 0
     places = live.Places()
     say = logged(places, datetime.now(live.INDIA).date())
     lock = None
     try:
+        if options.auto:
+            raw_key = read_env_key(ROOT / ".env")
+            if not raw_key:
+                say("STOPPED: KOTAK_CONSUMER_KEY is not set in .env.")
+                return 1
+            lock = one_window(places)
+            key = kotak.ConsumerKey(raw_key)
+            say("Live Paper Day started (auto).")
+            run_day(key, places, say=say, ask=None)
+            return 0
         if not shared.can_type_hidden():
             raise SourceError("run this yourself in your own window, so the key stays hidden")
         lock = one_window(places)

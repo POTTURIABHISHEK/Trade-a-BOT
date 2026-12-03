@@ -56,7 +56,7 @@ SSH in again, then:
 ```bash
 cd Trade-a-BOT
 bash deploy/aws/setup_server.sh        # second run: time zone, folders, .env
-nano .env                              # DASHBOARD_PASSWORD=...  and  GEMINI_API_KEY=...   (Ctrl+O, Enter, Ctrl+X)
+nano .env                              # DASHBOARD_PASSWORD=..., GEMINI_API_KEY=..., KOTAK_CONSUMER_KEY=...   (Ctrl+O, Enter, Ctrl+X)
 ```
 
 ## 4. From the PC: copy the data (PowerShell, in the project folder)
@@ -95,10 +95,13 @@ ssh -i "C:\Users\User\.ssh\abhi-trader.pem" -N -L 8891:127.0.0.1:8891 ubuntu@<SE
 Keep that window open and browse to **http://127.0.0.1:8891/** (log in with the `.env` password).
 If 8891 is busy on the PC (`Docker Dashboard.bat` uses it), stop that container first.
 
-## 7. Live Paper Day (each market day, before 10:15)
+## 7. Live Paper Day (automatic on weekday mornings)
 
-The Kotak key is typed by you, hidden, and never saved, so this cannot start by itself. Use `tmux` so it keeps
-running if the SSH connection drops:
+When `KOTAK_CONSUMER_KEY` is set in `.env` (and `AUTO_LIVE_PAPER=1` in `compose.yaml`), the `dashboard` container
+automatically runs `paper_preflight.py` and `live_paper_day.py --auto` on weekday mornings (09:15–15:10 IST), once per
+day, finishing around 15:47 IST. No `tmux` or manual key entry is required.
+
+To run it manually instead (e.g. if `KOTAK_CONSUMER_KEY` is not in `.env`, or to answer missing-day prompts interactively):
 ```bash
 cd ~/Trade-a-BOT
 tmux new -s paper                          # later: tmux attach -t paper

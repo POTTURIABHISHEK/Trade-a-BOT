@@ -196,3 +196,42 @@ def test_index_move_uses_the_quote_previous_close():
     assert lpd.index_move({"ltp": 101.0, "prev_close": 100.0}) == pytest.approx(1.0)
     assert lpd.index_move(None) is None and lpd.index_move({"ltp": 101.0, "prev_close": None}) is None
     assert lpd.read_previous_close(json.dumps({"ltp": 5}).encode()) is None
+
+
+def test_auto_mode_reads_kotak_key_from_env_without_prompts(tmp_path, places, monkeypatch):
+    env_file = tmp_path / ".env"
+    env_file.write_text('KOTAK_CONSUMER_KEY="secret-key-xyz"\n', encoding="utf-8")
+    monkeypatch.setattr(lpd, "ROOT", tmp_path)
+    monkeypatch.setattr(lpd.live, "Places", lambda: places)
+    called = {}
+
+    def fake_run(key, p, say, ask=None):
+        called["secret"] = key.header()
+        called["ask"] = ask
+
+    monkeypatch.setattr(lpd, "run_day", fake_run)
+    monkeypatch.setattr(lpd.shared, "can_type_hidden", lambda: pytest.fail("must not require tty"))
+    assert lpd.main(["--auto"]) == 0
+    assert called == {"secret": "secret-key-xyz", "ask": None}
+
+
+def test_auto_mode_stops_cleanly_when_key_missing(tmp_path, places, monkeypatch):
+    (tmp_path / ".env").write_text("KOTAK_CONSUMER_KEY=\n", encoding="utf-8")
+    monkeypatch.setattr(lpd, "ROOT", tmp_path)
+    monkeypatch.setattr(lpd.live, "Places", lambda: places)
+    monkeypatch.delenv("KOTAK_CONSUMER_KEY", raising=False)
+    assert lpd.main(["--auto"]) == 1
+
+
+def test_serve_schedules_live_paper_day_on_weekday_mornings():
+    sys.path.insert(0, str(ROOT / "deploy" / "aws"))
+    import serve  # noqa: E402
+
+    clock, runs = [datetime(2026, 12, 4, 9, 10, tzinfo=serve.INDIA)], []  # Friday 09:10 IST
+    serve.keep_live_paper_trading(
+        lambda: runs.append(clock[0].strftime("%a %H:%M")),
+        now=lambda: clock[0],
+        sleep=lambda s: clock.__setitem__(0, clock[0] + timedelta(seconds=s)),
+        rounds=60 * 24 * 4,
+    )
+    assert runs == ["Fri 09:15", "Mon 09:15"]

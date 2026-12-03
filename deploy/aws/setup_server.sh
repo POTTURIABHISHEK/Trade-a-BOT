@@ -35,8 +35,8 @@ mkdir -p data runtime/dry_run              # runtime/dry_run missing = Stop swit
 sudo chown -R 1000:1000 data runtime
 
 if [ ! -f .env ]; then
-  printf '# Private settings. Never share or commit.\nDASHBOARD_PASSWORD=\nGEMINI_API_KEY=\n' > .env
-  echo ">>> Created an empty .env: fill DASHBOARD_PASSWORD (and GEMINI_API_KEY) with:  nano .env"
+  printf '# Private settings. Never share or commit.\nDASHBOARD_PASSWORD=\nGEMINI_API_KEY=\nKOTAK_CONSUMER_KEY=\n' > .env
+  echo ">>> Created an empty .env: fill DASHBOARD_PASSWORD, GEMINI_API_KEY, and KOTAK_CONSUMER_KEY with:  nano .env"
 fi
 chmod 600 .env
 sudo chown 1000:1000 .env

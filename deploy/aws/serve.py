@@ -18,6 +18,7 @@ import signal
 import subprocess
 import sys
 import threading
+import time
 import tomllib
 from datetime import datetime
 from pathlib import Path
@@ -28,11 +29,14 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "tools")]
 from abhi_trader.dashboard.controls import Controls          # noqa: E402
 from abhi_trader.dashboard.login import Logins, read_password   # noqa: E402
 from abhi_trader.dashboard.web_app import Dashboard          # noqa: E402
+from live_paper_day import read_env_key                      # noqa: E402
 from open_dashboard import (INDIA, IpoRefresher, PaperRunner, keep_ipos_fresh,   # noqa: E402
                             keep_paper_trading, paper_due)
 
 PORT = 8890
 ENV = ROOT / ".env"
+LIVE_PAPER_START = (9, 15)
+LIVE_PAPER_CUTOFF = (15, 10)
 
 
 def switched_on(name: str) -> bool:
@@ -45,6 +49,41 @@ def refresh_minutes() -> int:
         return max(15, int(settings.get("auto_refresh_minutes", 60)))
     except (OSError, ValueError, tomllib.TOMLDecodeError):
         return 60
+
+
+def live_paper_due(moment: datetime, last_day) -> bool:
+    """True on a weekday between 09:15 and 15:10 India time, once a day."""
+    return (moment.weekday() < 5
+            and LIVE_PAPER_START <= (moment.hour, moment.minute) <= LIVE_PAPER_CUTOFF
+            and moment.date() != last_day)
+
+
+def run_live_paper_day(root: Path = ROOT) -> int:
+    """Run preflight + live_paper_day --auto using KOTAK_CONSUMER_KEY from .env."""
+    if not read_env_key(root / ".env"):
+        print("Live Paper Day skipped: KOTAK_CONSUMER_KEY is not set in .env.", flush=True)
+        return 1
+    pre = subprocess.run([sys.executable, "-I", str(root / "tools" / "paper_preflight.py")], cwd=root)
+    if pre.returncode >= 2:
+        print("Live Paper Day skipped: paper_preflight.py reported STOP issues.", flush=True)
+        return pre.returncode
+    res = subprocess.run([sys.executable, "-I", str(root / "tools" / "live_paper_day.py"), "--auto"], cwd=root)
+    return res.returncode
+
+
+def keep_live_paper_trading(run, now=None, sleep=time.sleep, rounds: int | None = None, last_day=None) -> None:
+    """Runs the intraday live paper day on weekday mornings (meant for a background thread)."""
+    clock = now or (lambda: datetime.now(INDIA))
+    while rounds is None or rounds > 0:
+        moment = clock()
+        if live_paper_due(moment, last_day):
+            last_day = moment.date()
+            run()
+        if rounds is not None:
+            rounds -= 1
+            if rounds <= 0:
+                break
+        sleep(60)
 
 
 def stop_on_sigterm(*_):
@@ -70,12 +109,14 @@ def main() -> int:
 
     refresher = IpoRefresher() if switched_on("AUTO_IPO_REFRESH") else None
     paper = PaperRunner() if switched_on("AUTO_PAPER") else None
+    live_paper = switched_on("AUTO_LIVE_PAPER")
     server = Dashboard(PORT, screens, Controls(ROOT), Logins(ENV),
                        long_term=ROOT / "data" / "long_term", ipo=ROOT / "data" / "ipo",
                        ipo_refresh=refresher, paper_run=paper, bind="0.0.0.0", public_port=public_port)
     signal.signal(signal.SIGTERM, stop_on_sigterm)
     print(f"ABHI AI Trader is running. Through the SSH tunnel open http://127.0.0.1:{public_port}/ "
-          f"(IPO refresh {'on' if refresher else 'off'}, long-term paper trader {'on' if paper else 'off'}).",
+          f"(IPO refresh {'on' if refresher else 'off'}, long-term paper trader {'on' if paper else 'off'}, "
+          f"live paper day {'on' if live_paper else 'off'}).",
           flush=True)
     if refresher:
         refresher()
@@ -85,6 +126,8 @@ def main() -> int:
         started = datetime.now(INDIA)
         threading.Thread(target=keep_paper_trading, kwargs={
             "run": paper, "last_day": started.date() if paper_due(started, None) else None}, daemon=True).start()
+    if live_paper:
+        threading.Thread(target=keep_live_paper_trading, kwargs={"run": run_live_paper_day}, daemon=True).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
