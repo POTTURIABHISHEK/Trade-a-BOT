@@ -2,7 +2,7 @@
 
 **Made by `tools/make_file_guide.py`. Do not edit this page: edit the top of the code file, then run that tool.**
 
-Code files: built 105, not built 13, partly built 13. 'Built' does not mean ready for trading: the top of each file states its limits.
+Code files: built 109, not built 12, partly built 14. 'Built' does not mean ready for trading: the top of each file states its limits.
 
 ## `backtesting/`
 
@@ -50,6 +50,7 @@ Code files: built 105, not built 13, partly built 13. 'Built' does not mean read
 | File | State | What it does | Why it is needed | Change it | Stage |
 |---|---|---|---|---|---|
 | `AgentsPage.tsx` | Built | Shows the 3D system view, the list of agents, and the chosen one's job and how much is built. | You can see how the whole tool is meant to work, and what is still missing. | when you want this page to show something else. | 8 |
+| `CapitalPage.tsx` | Built | The Money plan screen: the owner types the total, a reserve and, for each bucket (F&O, intraday, long term, short term, IPO, or any he adds), its amount, mode, trade and loss limits and what happens to profit. Python checks every edit as it is typed: it blocks what does not add up and lists risks, each of which the owner may keep by typing a reason. Saves named plans, moves money between buckets, and shows the change log. | The owner decides every number (docs/CAPITAL_ALLOCATION_PLAN.md); the tool proposes none. | when you want the money plan to show or ask for something else. The checks are in Python (src/abhi_trader/risk/capital_plan.py), never here. | 8 |
 | `HistoryPage.tsx` | Built | Real records only: every intraday strategy test on past prices (clearly marked as tests, not money) and every long-term paper buy and sell from the paper record. | A failed test's result (for example -Rs 99,209) must never read as money lost (owner, 2 Dec 2026). | when you want this screen to look different. | 8 |
 | `IpoPage.tsx` | Built | The New IPOs section: how many IPOs are found and scored (and why the rest are not), the IPOs open to apply today, one table of every IPO, and each IPO's 100-point rating (Excellent, Very Good, Good, Average or Worst), APPLY or AVOID, pros and cons, red flags and every metric with its note and source. | The owner wants the rating and its reasons on the IPO panel, judged the same way for every IPO, and every IPO shown must open when clicked (2 Dec 2026). | when you want this screen to look different. How the rating works: docs/IPO_ANALYSIS_PLAN.md, section 6. | 8 |
 | `LoginPage.tsx` | Built | Asks for the password before any screen is shown. | Only you may use the dashboard and its Stop switch. | when the login steps change, such as adding the authenticator code. | 8 |
@@ -58,7 +59,7 @@ Code files: built 105, not built 13, partly built 13. 'Built' does not mean read
 | `OpenTradesPage.tsx` | Built | Lists what is open now, real records only: the long-term PAPER positions with their gain or loss since bought. Intraday trades appear here once an intraday rule is approved and paper traded. | Owner (2 Dec 2026): no made-up trades; show the real paper positions from now on. | when you want this screen to look different. | 8 |
 | `SafetyPage.tsx` | Built | Shows the Stop switch and each money limit with where today stands. | You must see at once whether new trades are blocked, and why. | when you want the safety screen to show something else. | 8 |
 | `SectionPage.tsx` | Built | Shows one market section: its true state, what exists, what it will show and what it still needs. | You can see all five sections and tell what works and what does not. | when you want these screens to look different. The words are in services/marketSections.ts. | 8 |
-| `SystemPage.tsx` | Built | Shows the real state of this PC's tool: the data download, the strategy test and the Stop switch. | You can see progress without opening files or windows. | when Python reports something new. | 8 |
+| `SystemPage.tsx` | Built | Shows the real state of this PC's tool: the data download, the strategy test, whether news is being collected, and the Stop switch. | You can see progress without opening files or windows. | when Python reports something new. | 8 |
 | `TodayPage.tsx` | Built | The first screen, real data only: the Stop switch, IPOs open to apply today (highlighted), the long-term paper trading money, and whether the intraday strategy may make suggestions yet. | Owner (2 Dec 2026): no made-up figures; show what is happening now and highlight what needs a look. | when you want the first screen to show something else. | 8 |
 
 ## `frontend/src/services/`
@@ -66,7 +67,7 @@ Code files: built 105, not built 13, partly built 13. 'Built' does not mean read
 | File | State | What it does | Why it is needed | Change it | Stage |
 |---|---|---|---|---|---|
 | `agentInfo.ts` | Built | Lists the agents of the design, what each one does and how much of it is built. | The 3D view must tell the truth: a planned part must not look like a working one. | whenever docs/PROJECT_STATUS.md changes for one of these parts. | 8 |
-| `dashboardApi.ts` | Built | Sends the screens' requests to the Python tool on this PC: log in, status, Stop and resume, and reading the saved long-term facts, long-term paper trading and IPO ratings, and starting a long-term PAPER trading run. | One place handles failures, so no screen ever treats a missing answer as success. | when Python gains a new request. | 8 |
+| `dashboardApi.ts` | Built | Sends the screens' requests to the Python tool on this PC: log in, status, Stop and resume, and reading the saved long-term facts, long-term paper trading and IPO ratings, starting a long-term PAPER trading run, and reading, checking and changing the owner's money plan. | One place handles failures, so no screen ever treats a missing answer as success. | when Python gains a new request. | 8 |
 | `looks.ts` | Built | The six looks you can pick for the dashboard, and remembers your pick on this PC. | The owner approved six selectable looks in docs/design/ui_preview.html (30 Nov 2026) and asked for them in the real dashboard (2 Dec 2026). | when you want to add, rename or reorder a look. Colours and shapes: styles/looks.css. | 8 |
 | `marketSections.ts` | Built | Says, for each of the five market sections, what is built, what is not, and what comes next. | The screens must show the true state of each section, never a made-up figure. | when a section gains or loses something, or its state changes. Update AS_OF too. | 8 |
 | `sampleData.ts` | Built | Holds made-up examples for designing the screens: a normal day, a No trade day and an urgent day. | The screens can be seen and checked before the Python side is connected. | when you want the screens to show another example situation. | 8 |
@@ -76,6 +77,7 @@ Code files: built 105, not built 13, partly built 13. 'Built' does not mean read
 
 | File | State | What it does | Why it is needed | Change it | Stage |
 |---|---|---|---|---|---|
+| `capital.test.tsx` | Built | Checks the Money plan screen: every number is the owner's to type, what Python blocks cannot be saved, a warning is kept only with a typed reason, a save is shown as done only when Python confirms it, and a missing or silent Python side is never shown as a plan. | A plan that looked saved when it was not, or a blocked plan that could be saved, would give the wrong limits to the tool. | when the Money plan screen's behaviour changes. | 8 |
 | `longTerm.test.tsx` | Built | Checks that the Long term screen shows only measured facts: unknown figures say "not known", warnings are shown, nothing says buy or sell, and a missing or silent Python side is never shown as data. | A blank shown as 0%, or a hidden price break, would mislead a long-term decision. | when the Long term screen's behaviour changes. | 8 |
 | `screens.test.tsx` | Built | Checks the safety behaviour of the screens. | A screen that hides an urgent trade, or pretends Stop worked, would be dangerous. | when a screen's safety behaviour changes. | 8 |
 
@@ -83,6 +85,7 @@ Code files: built 105, not built 13, partly built 13. 'Built' does not mean read
 
 | File | State | What it does | Why it is needed | Change it | Stage |
 |---|---|---|---|---|---|
+| `capitalData.ts` | Built | The shapes of the owner's money plan as Python sends and receives it. | One place says what a bucket, a plan, a warning and a check answer look like. | when src/abhi_trader/risk/capital_plan.py changes what it sends. | 8 |
 | `ipoData.ts` | Built | The shape of data/ipo/ratings.json, matching what ipo_analysis/ipo_scorecard.py writes. | The New IPOs screen reads this file; a wrong field name would show blanks as if they were facts. | when ipo_scorecard.py writes a field differently. Keep both in step. | 8 |
 | `longTermData.ts` | Built | The shape of the long-term facts, matching what long_term/build_long_term_facts.py writes, and of the paper trading summary written by long_term/paper_long_term.py (paper.json). | The Long term screen reads these files; a wrong field name would show blanks as if they were facts. | when build_long_term_facts.py writes a field differently. Keep both in step. | 8 |
 | `screenData.ts` | Built | Describes the shape of everything the screens show. | The screens and the Python side must agree on the data, and TypeScript then catches mistakes. | when the Python side sends something new or renames something. | 8 |
@@ -145,7 +148,7 @@ Code files: built 105, not built 13, partly built 13. 'Built' does not mean read
 | `analyse_news.py` | Built | When news_triggers.py finds HIGH-IMPACT headlines (and only then), asks Gemini to check them against authorised sources (config/authorised_sources.toml) using Google Search, checks the answer (ai/answer_formats.py: only known fields, only authorised sources that were really searched, AUTHENTIC decided by code), records it, and gives the VETO: - a new entry is BLOCKED when an AUTHENTIC, HIGH-impact event goes against it; - Gemini can never create, enlarge or keep a trade; with no trigger, or when Gemini is slow, down or badly formed, nothing is blocked and the tested price rules decide (docs/ARCHITECTURE.md 11-12). | Owner (3 Dec 2026): Gemini for news and for decisions; veto only; authorised data only; the key is used only when there is high impact. | the prompts below; the veto rule in veto() (note any change in docs/NEWS_PLAN.md). | 7 |
 | `check_authenticity.py` | Built | Says whether a web address is an authorised source (official or major press, from config/authorised_sources.toml) and whether a set of sources makes a point AUTHENTIC: at least one official source, or at least two different press outlets. | Rumours must never cause a decision. Owner (3 Dec 2026): Gemini must use authorised data only. | the lists in config/authorised_sources.toml. | 7 |
 | `news_triggers.py` | Built | Decides, without any AI and at no cost, whether the saved headlines hold something HIGH IMPACT. Only then is Gemini asked (owner, 3 Dec 2026: "when high impact is there, then only trigger the Gemini key"). Two kinds of trigger: - MARKET (NIFTY trades): a relevant headline since the previous close that names a high-impact event and is strongly worded (score +-0.5 or beyond), or comes from an official feed (RBI, SEBI); - SHARE (long-term buys): a headline about that share in the last 30 days that names a serious event (fraud, raid, default, insolvency, auditor or CFO quits, pledge invoked, SEBI order, ...). | AI runs only when triggered (docs/ARCHITECTURE.md section 12); quiet days cost nothing. | the word lists below (note the change in docs/NEWS_PLAN.md). | 7 |
-| `watch_news.py` | Not built | Collects news continuously and removes repeats. | News must be ready before an urgent decision. | when you want to change how often news is collected. | 7 |
+| `watch_news.py` | Built | Collects news continuously and removes repeats: every few minutes on market days and every half hour at other times (config/news_watch.toml) it reads the approved RSS feeds and saves each new headline once. After every round it writes data/news_live/watch_state.json (when it last read the feeds, how many were new, which feeds failed), so the System screen can say whether news is really being collected. A feed that fails, or any error, never stops the loop. | News must be ready before an urgent decision (owner, 4 Dec 2026: collect around the clock, not only at the paper checks). It uses no AI and costs nothing; Gemini is still asked only on a high-impact trigger. | how often, in config/news_watch.toml; which feeds, in sources/news_feeds.py. | 7 |
 
 ## `src/abhi_trader/orchestrator/`
 
@@ -192,6 +195,7 @@ Code files: built 105, not built 13, partly built 13. 'Built' does not mean read
 | File | State | What it does | Why it is needed | Change it | Stage |
 |---|---|---|---|---|---|
 | `calculate_trade_size.py` | Built | Calculates the quantity from risk, stop distance, charges, cash and liquidity. | Wrong size is how a small mistake becomes a big loss. | when you want to change the size formula (amounts are in config/risk_limits.toml). | 6 |
+| `capital_plan.py` | Partly built | Holds the owner's own money plan: how much of the total each bucket (F&O, intraday, long term, short term, IPO, or any he adds) may use, and each bucket's trade and loss limits. Checks that it adds up (blocks), lists risks (warnings the owner may keep with a reason), saves named plans with a change log, moves money between buckets, and answers "may this bucket take a new entry?". | The owner decides every number (docs/CAPITAL_ALLOCATION_PLAN.md); the tool proposes none. The same rupee must never be counted in two buckets. | the checks here; the starting buckets and warning facts in config/capital_allocation.toml. | 6 |
 | `check_limits.py` | Built | Checks daily loss, total fall, position, sector and trade-count limits, and re-checks a size. | It has the final say on every new trade. | when you want to add a new kind of limit (amounts are in config/risk_limits.toml). | 6 |
 | `confidence_levels.py` | Partly built | Gives High, Medium, Low or Unproven from a rule's measured results. | Confidence must be earned, not guessed. | when the numbers that define each level are approved. | 6 |
 
@@ -266,11 +270,13 @@ Code files: built 105, not built 13, partly built 13. 'Built' does not mean read
 |---|---|
 | `ai_settings.toml` | AI SETTINGS  (approved 28 Nov 2026; provider changed to Google Gemini by the owner on 3 Dec 2026) |
 | `authorised_sources.toml` | AUTHORISED SOURCES  (owner's choice, 3 Dec 2026: "official + major press") |
+| `capital_allocation.toml` | CAPITAL ALLOCATION  (plan: docs/CAPITAL_ALLOCATION_PLAN.md, 4 Dec 2026) |
 | `data_checks.toml` | DATA CHECK LIMITS: when data is too old, missing or strange to trade on |
 | `ipo_live.toml` | LIVE IPO SETTINGS  (asked by the owner, 2 Dec 2026) |
 | `ipo_sources.toml` | IPO PAGE SOURCES  (owner's decision, 2 Dec 2026) |
 | `market_conditions.toml` | MARKET CONDITION RULES: how each day is described |
 | `market_holidays.toml` | NSE TRADING HOLIDAYS (weekdays the market is closed), typed by the owner from NSE's published holiday list once a |
+| `news_watch.toml` | NEWS WATCH (owner, 4 Dec 2026): how often the server collects headlines by itself, all day and night. |
 | `orb_test.toml` | OPENING RANGE BREAKOUT TEST: rules, costs and pass marks, written before any result |
 | `risk_limits.toml` | MONEY AND RISK LIMITS  (approved 28 Nov 2026) |
 | `sample_download.toml` | SAMPLE DOWNLOAD: which 1-minute history to fetch first and check (used by both sample download tools) |

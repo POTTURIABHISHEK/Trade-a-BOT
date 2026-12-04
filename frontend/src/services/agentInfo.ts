@@ -28,7 +28,9 @@ export const MASTER: AgentInfo = {
   name: "Master orchestrator",
   job: "Runs the steps in order and lets nothing skip a safety check.",
   state: "partly",
-  today: "Safe start, Stop and the path to a suggestion are built. Running a whole day by itself is not.",
+  today:
+    "Safe start, Stop and the path to a suggestion are built. Timers inside the dashboard server start the paper runs, " +
+    "the news watch and the IPO refresh. One orchestrator that runs a whole trading day by itself is not built.",
 };
 
 // in the order information moves through them
@@ -38,14 +40,21 @@ export const AGENTS: AgentInfo[] = [
     name: "Market data",
     job: "Brings prices and checks that they are complete and fresh.",
     state: "partly",
-    today: "Reads and checks saved history. No live prices yet.",
+    today:
+      "Reads and checks saved history, downloads NSE's daily files by itself, and Live Paper Day reads Kotak quotes " +
+      "(read-only, no orders). Not built: the tool's own live price feed, world markets and exchange filings.",
   },
   {
     id: "news",
     name: "News intelligence",
     job: "Collects trusted news and asks the AI only when something triggers it.",
-    state: "not_built",
-    today: "Nothing collects news yet.",
+    state: "partly",
+    today:
+      "Built: on the AWS server it reads 11 approved news feeds around the clock (every 5 minutes on market days, every " +
+      "30 minutes otherwise), scores headlines by fixed words, checks sources against the authorised list, and asks Gemini " +
+      "only when a high-impact trigger fires. Gemini can only veto a new paper entry, never create one. Not yet: Google " +
+      "Search is refused on the current key, so Gemini reads authorised pages instead, and this has not met a real " +
+      "high-impact event. The System screen shows whether collection is really running.",
   },
   {
     id: "technical",
@@ -73,7 +82,9 @@ export const AGENTS: AgentInfo[] = [
     name: "Risk management",
     job: "Applies money limits and sets the quantity. It can always say no.",
     state: "partly",
-    today: "Limits and sizing are built. Some numbers still need your decision.",
+    today:
+      "Limits and sizing are built, and so is your own Money plan (buckets and limits). The paper systems do not call the " +
+      "plan yet, and some numbers still need your decision.",
   },
   {
     id: "execution",

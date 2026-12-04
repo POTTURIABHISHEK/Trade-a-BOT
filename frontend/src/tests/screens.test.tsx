@@ -61,6 +61,9 @@ function fakeApi(changes: Partial<DashboardApi> = {}): DashboardApi {
     ipoRefresh: async () => ({ done: false, message: "Not set up." }),
     paperRunState: async () => ({ kind: "ok", data: { state: "never", message: "No automatic run yet.", at: "" } }),
     paperRun: async () => ({ done: false, message: "Not set up." }),
+    capital: async () => ({ kind: "missing", message: "No money plan here." }),
+    capitalCheck: async () => ({ kind: "missing", message: "Not checked." }),
+    capitalChange: async () => ({ done: false, message: "Not set up.", problems: [], state: null }),
     ...changes,
   };
 }
@@ -224,7 +227,8 @@ test("the 3D page says it is only a picture, and still works when 3D cannot be d
   await waitFor(() => expect(text()).toContain("cannot draw the 3D picture"), { timeout: 8000 });
   expect(AGENTS).toHaveLength(7);
   fireEvent.click(screen.getByRole("button", { name: "News intelligence" }));
-  expect(text()).toContain("Not built");
+  expect(text()).toContain("Partly built");
+  expect(text()).toContain("only veto a new paper entry");
   fireEvent.click(screen.getByRole("button", { name: "Execution" }));
   expect(text()).toContain("cannot send real orders");
 });
@@ -378,4 +382,59 @@ test("Stop on is shown on every screen", async () => {
     go(page);
     expect(text()).toContain("no new trades");
   }
+});
+
+const WATCH = {
+  last_attempt: "2026-12-01T10:00:00+05:30",
+  last_success: "2026-12-01T10:00:00+05:30",
+  new_last: 4,
+  new_today: 37,
+  feeds_total: 11,
+  feeds_failed: 0,
+  problems: {},
+  interval_minutes: 5,
+};
+
+test("the System screen says news is collecting only when a feed was read lately", () => {
+  render(<SystemPage status={{ ...REAL, newsWatch: WATCH }} />);
+  expect(text()).toContain("Collecting");
+  expect(text()).not.toContain("NOT COLLECTING");
+  expect(text()).toContain("New headlines today37");
+  expect(text()).toContain("Reads again every5 minutes");
+});
+
+test("the System screen says some feeds are failing and names them", () => {
+  render(<SystemPage status={{ ...REAL, newsWatch: { ...WATCH, feeds_failed: 2, problems: { RBI: "replied 503" } } }} />);
+  expect(text()).toContain("Collecting, some feeds failing");
+  expect(text()).toContain("RBI: replied 503");
+  expect(text()).toContain("2 of 11");
+});
+
+test("the System screen says NOT COLLECTING when nothing was read for three rounds, or ever", () => {
+  render(<SystemPage status={{ ...REAL, checkedAt: "2026-12-01T10:16:00+05:30", newsWatch: WATCH }} />);
+  expect(text()).toContain("NOT COLLECTING");
+  cleanup();
+  render(<SystemPage status={{ ...REAL, newsWatch: { ...WATCH, last_success: null } }} />);
+  expect(text()).toContain("NOT COLLECTING");
+  expect(text()).toContain("never");
+});
+
+test("with no news watcher the System screen says not known, never that news is collected", () => {
+  render(<SystemPage status={{ ...REAL, newsWatch: null }} />);
+  expect(text()).toContain("NOT KNOWN: the news watcher has not run here");
+  cleanup();
+  render(<SystemPage status={REAL} />);                                              // an old tool sends nothing at all
+  expect(text()).toContain("NOT KNOWN: the news watcher has not run here");
+});
+
+test("every agent on the 3D screen says what is built in words that match the code", () => {
+  render(<AgentsPage moving={false} />);
+  const said = (name: string) => {
+    fireEvent.click(screen.getByRole("button", { name }));
+    return text();
+  };
+  expect(said("Market data")).toContain("downloads NSE's daily files by itself");
+  expect(said("News intelligence")).toContain("around the clock");
+  expect(said("Risk management")).toContain("Money plan");
+  expect(said("Master orchestrator")).toContain("Timers inside the dashboard server");
 });

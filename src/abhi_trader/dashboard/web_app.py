@@ -22,12 +22,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs
 
+from ..risk.capital_plan import CapitalError
 from .controls import Controls
 from .login import SESSION_SECONDS, LoginRefused, Logins
 
 ONLY_THIS_PC = "127.0.0.1"
 COOKIE = "abhi_ai_session"
 MOST_BODY_BYTES = 4096
+MOST_CAPITAL_BYTES = 32768                  # a money plan with up to 20 buckets
 SYMBOL = re.compile(r"[A-Z0-9&_-]{1,30}")
 NOT_BUILT = "Long-term facts are not built yet. Double-click Build Long Term Facts, then try again."
 NO_PAPER = ("Long-term paper trading has not run yet. Press Run paper trading now (it also runs by itself every "
@@ -51,7 +53,8 @@ class Dashboard(ThreadingHTTPServer):
     daemon_threads = True
 
     def __init__(self, port: int, screens: Path, controls: Controls, logins: Logins, long_term: Path | None = None,
-                 ipo: Path | None = None, ipo_refresh=None, paper_run=None, bind: str = ONLY_THIS_PC, public_port: int | None = None):
+                 ipo: Path | None = None, ipo_refresh=None, paper_run=None, bind: str = ONLY_THIS_PC, public_port: int | None = None,
+                 capital=None):
         # bind / public_port: only for the Docker dashboard (docker/serve_dashboard.py), whose port Docker publishes
         # on 127.0.0.1 of this PC only. Everywhere else the server listens on this PC only, as before.
         super().__init__((bind, port), Requests)
@@ -61,6 +64,7 @@ class Dashboard(ThreadingHTTPServer):
         self.ipo = Path(ipo).resolve() if ipo else None                       # made by ipo_analysis/ipo_scorecard.py
         self.ipo_refresh = ipo_refresh         # starts ipo_analysis/refresh_ipos.py: () -> (started, message)
         self.paper_run = paper_run             # starts long_term/paper_auto.py: () -> (started, message)
+        self.capital = capital                 # the owner's money plan (risk/capital_plan.py CapitalPlans), or None
         self.started_with = self.code_stamp()
 
     def code_stamp(self) -> float:
@@ -129,6 +133,15 @@ class Requests(BaseHTTPRequestHandler):
             if not self.server.logins.is_logged_in(self._session()):
                 return self._refuse(HTTPStatus.UNAUTHORIZED, "Log in first.")
             return self._reply(self.server.controls.status())
+        if path == "/api/capital":
+            if not self.server.logins.is_logged_in(self._session()):
+                return self._refuse(HTTPStatus.UNAUTHORIZED, "Log in first.")
+            if self.server.capital is None:
+                return self._refuse(HTTPStatus.NOT_FOUND, "The money plan is not set up here.")
+            try:
+                return self._reply(self.server.capital.state())
+            except CapitalError as error:
+                return self._refuse(HTTPStatus.INTERNAL_SERVER_ERROR, str(error))
         if path.startswith("/api/longterm/"):
             if not self.server.logins.is_logged_in(self._session()):
                 return self._refuse(HTTPStatus.UNAUTHORIZED, "Log in first.")
@@ -172,6 +185,31 @@ class Requests(BaseHTTPRequestHandler):
             return self._refuse(HTTPStatus.NOT_FOUND, "No saved facts for that share.")
         self._send(HTTPStatus.OK, wanted.read_bytes(), "application/json")
 
+    def _capital(self, action: str, body: dict):
+        """Save, switch, delete or move in the owner's money plan. The plan arrives as one JSON text."""
+        capital = self.server.capital
+        if capital is None:
+            return self._refuse(HTTPStatus.NOT_FOUND, "The money plan is not set up here.")
+        reason = body.get("reason", "")[:300]
+        try:
+            if action == "check":                                   # nothing is saved
+                return self._reply(capital.preview(body.get("plan", "")))
+            if action == "save":
+                state = capital.save(body.get("name", ""), body.get("plan", ""), reason)
+            elif action == "switch":
+                state = capital.switch(body.get("name", ""), reason)
+            elif action == "delete":
+                state = capital.delete(body.get("name", ""), reason)
+            elif action == "move":
+                state = capital.move(body.get("from", ""), body.get("to", ""), body.get("amount", ""), reason)
+            else:
+                return self._refuse(HTTPStatus.NOT_FOUND, "Not found.")
+        except CapitalError as error:
+            return self._reply({"message": str(error), "problems": error.problems}, HTTPStatus.BAD_REQUEST)
+        except OSError:
+            return self._refuse(HTTPStatus.INTERNAL_SERVER_ERROR, "The plan could not be saved. Nothing was changed.")
+        self._reply(state)
+
     def _file(self, path: str):
         wanted = (self.server.screens / ("index.html" if path == "/" else path.lstrip("/"))).resolve()
         if not wanted.is_relative_to(self.server.screens) or wanted.suffix not in FILE_TYPES or not wanted.is_file():
@@ -188,7 +226,7 @@ class Requests(BaseHTTPRequestHandler):
             return self._refuse(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "Refused.")
         try:
             length = int(self.headers.get("Content-Length", ""))
-            if not 0 <= length <= MOST_BODY_BYTES:
+            if not 0 <= length <= (MOST_CAPITAL_BYTES if self.path.startswith("/api/capital/") else MOST_BODY_BYTES):
                 raise ValueError
             body = json.loads(self.rfile.read(length) or b"{}")
             if not isinstance(body, dict) or not all(isinstance(v, str) for v in body.values()):
@@ -208,6 +246,8 @@ class Requests(BaseHTTPRequestHandler):
         if self.path == "/api/logout":
             logins.log_out(session)
             return self._reply({"loggedIn": False}, cookie=_cookie("", 0))
+        if self.path.startswith("/api/capital/"):
+            return self._capital(self.path.removeprefix("/api/capital/"), body)
         if self.path == "/api/ipo/refresh":
             if self.server.ipo_refresh is None:
                 return self._refuse(HTTPStatus.NOT_FOUND, "Live IPO refresh is not set up.")

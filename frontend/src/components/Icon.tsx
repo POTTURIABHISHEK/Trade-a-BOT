@@ -21,6 +21,7 @@ const PATHS = {
   shortterm: "M5 5h14v15H5zM5 9h14M9 3v4M15 3v4",
   longterm: "M4 20h16M6 20v-5M11 20v-9M16 20V6",
   ipo: "M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6-4.5-4.2 6.1-.8z",
+  capital: "M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7l3-3h11M16 13.5h2",
   logout: "M10 4H5v16h5M15 8l4 4-4 4M19 12H9",
   motion: "M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h8",
   lock: "M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3",

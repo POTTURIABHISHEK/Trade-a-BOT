@@ -94,8 +94,13 @@ def explain(v: dict) -> str:
     return "\n".join(lines)
 
 
+def collect_only(places, now: datetime, send=news.send_get) -> dict:
+    """Reads the feeds and saves new headlines, without making the news view (used by the 24-hour watcher)."""
+    return news.collect(store(places), now, send=send, held=held(places, now.date()))
+
+
 def run(places, now: datetime, send=news.send_get) -> str:
-    got = news.collect(store(places), now, send=send, held=held(places, now.date()))
+    got = collect_only(places, now, send)
     return explain(view(places, now, got["problems"])) + f"\n  New headlines this time: {len(got['new'])}."
 
 

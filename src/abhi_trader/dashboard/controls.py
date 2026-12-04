@@ -105,7 +105,15 @@ class Controls:
         chosen = [t for t in tests if t["current"]] or tests[-1:]
         return chosen[0]["state"]
 
+    def news_watch(self) -> dict | None:
+        """What the 24-hour news watcher last wrote (data/news_live/watch_state.json), or None when it has not run."""
+        try:
+            data = json.loads((self.root / "data" / "news_live" / "watch_state.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return data if isinstance(data, dict) else None
+
     def status(self) -> dict:
         return {**self.stop_state(), "download": self.download(), "strategyTest": self.strategy_test(),
-                "strategyTests": self.strategy_tests(),
+                "strategyTests": self.strategy_tests(), "newsWatch": self.news_watch(),
                 "checkedAt": self.clock.now().isoformat(timespec="seconds")}

@@ -6,7 +6,7 @@ WHY NEEDED   : Nothing is shown before login, and the warnings that matter show 
 CHANGE IT    : when you want to add a screen or change the menu.
 BUILD STAGE  : 8 (Controller, dashboard, reports)
 STATUS       : PARTLY BUILT (stage 8): password login, real Stop switch, System, Long term facts and paper trading,
-               New IPO ratings, six selectable looks (Look screen).
+               New IPO ratings, the owner's Money plan, six selectable looks (Look screen).
                Every screen shows real records only (owner, 2 Dec 2026): no sample figures.
                NOT built: authenticator login, HTTPS, live intraday suggestions and trades, Close All.
                Do not put these screens online.
@@ -19,6 +19,7 @@ import { LookBackground } from "./components/LookBackground";
 import { Logo } from "./components/Logo";
 import { MotionToggle, useMotion } from "./components/MotionToggle";
 import { AgentsPage } from "./pages/AgentsPage";
+import { CapitalPage } from "./pages/CapitalPage";
 import { HistoryPage } from "./pages/HistoryPage";
 import { IpoPage } from "./pages/IpoPage";
 import { LongTermPage } from "./pages/LongTermPage";
@@ -39,6 +40,7 @@ const PAGES = {
   today: "Today",
   trades: "Open trades",
   safety: "Safety",
+  capital: "Money plan",
   history: "History",
   intraday: "Intraday",
   fno: "F&O",
@@ -213,6 +215,7 @@ function Screens({ api, moving, toggleMotion, look, chooseLook, onLoggedOut }: S
             {page === "today" && <TodayPage api={api} status={status} onLoggedOut={onLoggedOut} />}
             {page === "trades" && <OpenTradesPage api={api} onLoggedOut={onLoggedOut} />}
             {page === "safety" && <SafetyPage safety={safety} source={source} />}
+            {page === "capital" && <CapitalPage api={api} onLoggedOut={onLoggedOut} />}
             {page === "history" && <HistoryPage api={api} status={status} onLoggedOut={onLoggedOut} />}
             {page === "system" && <SystemPage status={status} />}
             {page === "agents" && <AgentsPage moving={moving} />}

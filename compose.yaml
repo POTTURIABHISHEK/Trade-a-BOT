@@ -50,6 +50,7 @@ services:
       PUBLIC_PORT: "8891"
       AUTO_IPO_REFRESH: "1"               # 0 = off
       AUTO_PAPER: "1"                     # 0 = off
+      AUTO_NEWS_WATCH: "1"                # 0 = off (collects the news feeds all day and night; no AI, no cost)
       AUTO_LIVE_PAPER: "1"                # 0 = off (runs live_paper_day --auto on weekday mornings using KOTAK_CONSUMER_KEY)
 
   paper-day:

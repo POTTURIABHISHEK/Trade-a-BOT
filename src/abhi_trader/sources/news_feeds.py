@@ -16,8 +16,11 @@ STATUS       : BUILT (1 Dec 2026), tested with made-up feeds; the feeds answered
 import csv
 import html
 import json
+import os
 import re
+import time
 import urllib.request
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -138,13 +141,38 @@ def read_feed(body: bytes) -> list:
     return out
 
 
+@contextmanager
+def locked(store: Path, wait: float = 30.0, stale: float = 120.0):
+    """One writer at a time for the headline file (the 24-hour watcher and Live Paper Day both collect). A lock left by
+    a program that died is taken over after `stale` seconds. Raises NewsError if it stays busy for `wait` seconds."""
+    lock = store.with_name(store.name + ".lock")
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    deadline = time.monotonic() + wait
+    while True:
+        try:
+            os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+            break
+        except FileExistsError:
+            try:
+                if time.time() - lock.stat().st_mtime > stale:
+                    lock.unlink(missing_ok=True)
+                    continue
+            except OSError:
+                pass
+            if time.monotonic() > deadline:
+                raise NewsError("the headline file is busy") from None
+            time.sleep(0.2)
+    try:
+        yield
+    finally:
+        lock.unlink(missing_ok=True)
+
+
 def collect(store: Path, now: datetime, *, send=send_get, held: tuple = (), feeds=FEEDS) -> dict:
-    """Reads every feed once; saves headlines not seen before. Returns {"new": [...], "problems": {source: text}}."""
-    seen = set()
-    if store.exists():
-        with open(store, newline="", encoding="utf-8") as h:
-            seen = {(r["source"], r["title"]) for r in csv.DictReader(h)}
-    names, new, problems = company_names(), [], {}
+    """Reads every feed once; saves headlines not seen before. Returns {"new": [...], "problems": {source: text}}.
+    The feeds are read first; the saved headlines are read and added to under a lock, so two collectors at the same
+    time cannot save one headline twice."""
+    names, new, problems, fetched = company_names(), [], {}, []
     for source, url, kind in feeds:
         try:
             status, body = send(url)
@@ -157,21 +185,30 @@ def collect(store: Path, now: datetime, *, send=send_get, held: tuple = (), feed
         except Exception as error:                                   # network: only the kind of failure
             problems[source] = f"connection failed ({type(error).__name__})"
             continue
-        for title, link, when in items:
-            if (source, title) in seen:
-                continue
-            seen.add((source, title))
-            s, words = score(title)
-            new.append({"first_seen": now.isoformat(timespec="seconds"),
-                        "published": when.isoformat(timespec="seconds") if when else "", "source": source,
-                        "kind": kind, "title": title, "link": link, "score": s, "words": " ".join(words),
-                        "tags": " ".join(tags(title, kind, names, held))})
-    if new:
-        store.parent.mkdir(parents=True, exist_ok=True)
-        fresh = not store.exists()
-        with open(store, "a", newline="", encoding="utf-8") as h:
-            w = csv.DictWriter(h, fieldnames=FIELDS)
-            if fresh:
-                w.writeheader()
-            w.writerows(new)
+        fetched.append((source, kind, items))
+    try:
+        with locked(store):
+            seen = set()
+            if store.exists():
+                with open(store, newline="", encoding="utf-8") as h:
+                    seen = {(r["source"], r["title"]) for r in csv.DictReader(h)}
+            for source, kind, items in fetched:
+                for title, link, when in items:
+                    if (source, title) in seen:
+                        continue
+                    seen.add((source, title))
+                    s, words = score(title)
+                    new.append({"first_seen": now.isoformat(timespec="seconds"),
+                                "published": when.isoformat(timespec="seconds") if when else "", "source": source,
+                                "kind": kind, "title": title, "link": link, "score": s, "words": " ".join(words),
+                                "tags": " ".join(tags(title, kind, names, held))})
+            if new:
+                fresh = not store.exists()
+                with open(store, "a", newline="", encoding="utf-8") as h:
+                    w = csv.DictWriter(h, fieldnames=FIELDS)
+                    if fresh:
+                        w.writeheader()
+                    w.writerows(new)
+    except NewsError as error:                                       # nothing was saved: say so, do not crash the caller
+        return {"new": [], "problems": {**problems, "headline file": str(error)}}
     return {"new": new, "problems": problems}

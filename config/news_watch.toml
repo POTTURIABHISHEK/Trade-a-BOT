@@ -1,0 +1,9 @@
+# NEWS WATCH (owner, 4 Dec 2026): how often the server collects headlines by itself, all day and night.
+# It only reads the approved RSS feeds (titles and links, no key, no AI, no cost) and saves each new headline once.
+# Gemini is still asked only when a high-impact trigger fires (config/ai_settings.toml), at the paper checks.
+# Be gentle with the sites: the fastest allowed is every 5 minutes, the slowest every 120.
+
+fast_minutes = 5          # on weekdays between fast_from and fast_to (India time)
+slow_minutes = 30         # at all other times (nights, weekends: world news still moves the next morning)
+fast_from = "08:00"
+fast_to = "16:30"

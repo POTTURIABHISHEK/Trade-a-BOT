@@ -114,6 +114,9 @@ function api(changes: Partial<DashboardApi> = {}): DashboardApi {
     ipoRefresh: async () => ({ done: false, message: "Not set up." }),
     paperRunState: async () => ({ kind: "ok", data: { state: "never", message: "No automatic run yet.", at: "" } }),
     paperRun: async () => ({ done: false, message: "Not set up." }),
+    capital: async () => ({ kind: "missing", message: "No money plan here." }),
+    capitalCheck: async () => ({ kind: "missing", message: "Not checked." }),
+    capitalChange: async () => ({ done: false, message: "Not set up.", problems: [], state: null }),
     ...changes,
   };
 }

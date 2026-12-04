@@ -96,6 +96,17 @@ export interface SystemStatus {
   } | null; // null: cannot be read
   strategyTest: "not_run" | "failed" | "passed" | null; // the current rules version
   strategyTests?: TestResult[] | null; // every version tried; null: cannot be read; missing: an old tool
+  /** The 24-hour news watcher's last note (data/news_live/watch_state.json). null: it has not run here. Missing: an old tool. */
+  newsWatch?: {
+    last_attempt: string;
+    last_success: string | null; // null: no feed has ever been read
+    new_last: number;
+    new_today: number;
+    feeds_total: number;
+    feeds_failed: number;
+    problems: Record<string, string>;
+    interval_minutes: number;
+  } | null;
   checkedAt: string;
 }
 

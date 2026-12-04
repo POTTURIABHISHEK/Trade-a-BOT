@@ -12,6 +12,31 @@ baseline below lists by file date (not by line) what is new on 2 Dec 2026 and wh
 - Research tools write a plan in `docs/CLIMATE_TEST_PLAN.md` BEFORE the run, and a result doc after.
 - Never committed: `data/` (Kotak data is for personal use only), `.env` (dashboard password), any key.
 
+## 4 Dec 2026: 24-hour news collection, and the 3D agents screen made true
+
+- Owner: the News intelligence agent showed as "not built". The screen's hand-written list (29 Nov) was out of date: news
+  collection, triggers, authenticity checks and the Gemini veto were built on 1 and 3 Dec. Corrected the entries for News,
+  Market data, Risk and the Master orchestrator (`frontend/src/services/agentInfo.ts`) against the real code.
+- Built the missing part: `src/abhi_trader/news/watch_news.py` collects the 11 approved feeds all day and night (every 5
+  minutes on market days 08:00-16:30, every 30 minutes otherwise; `config/news_watch.toml`), no AI and no cost, never stopped
+  by a failing feed, and writes `data/news_live/watch_state.json`. The AWS server starts it (`AUTO_NEWS_WATCH`, on by default);
+  `Open Dashboard.bat` does not. The System screen shows "Collecting" / "NOT COLLECTING" from that file.
+- `news_feeds.collect` now reads the feeds first and then reads and adds to the saved headlines under a lock, so the watcher and
+  Live Paper Day cannot save one headline twice. Tests: `tests/unit/test_watch_news.py`, `frontend/src/tests/screens.test.tsx`.
+- Not changed: news still decides nothing except the Gemini veto on new paper entries, and Google Search is still refused on the key.
+
+## 4 Dec 2026: Money plan (capital allocation), fully customised by the owner
+
+- Owner: allocate an amount to F&O, intraday, long term and short term, "fully customised". Plan: `docs/CAPITAL_ALLOCATION_PLAN.md`.
+  New `src/abhi_trader/risk/capital_plan.py` (the owner's plan: total, reserve, buckets, limits, named plans, change log, moves,
+  and `allows_new_entry`), `config/capital_allocation.toml` (the first empty plan's buckets and warning facts only: no amounts),
+  routes `/api/capital` and `/api/capital/{check,save,switch,delete,move}` (login needed), and the **Money plan** screen.
+- Python blocks what cannot add up (and REAL mode, as no order code exists); risks are warnings the owner keeps by typing a reason.
+  The plan is kept in `data/capital/plan.json` (never committed). Tests: `tests/unit/test_capital_plan.py`,
+  `tests/security/test_dashboard_capital.py`, `frontend/src/tests/capital.test.tsx`.
+- NOT done, on purpose: the paper systems (`paper_portfolio.py`, live paper day) do not call the plan yet, and money in open
+  positions is not read from them. Both change paper-trading code and wait for the owner's OK.
+
 ## 4 Dec 2026: Docker files for AWS (paper only)
 
 - Owner: deploy on AWS with Docker, built fresh from the code. New `compose.yaml` (services `dashboard`, `paper-day`,

@@ -1,0 +1,44 @@
+# CAPITAL ALLOCATION  (plan: docs/CAPITAL_ALLOCATION_PLAN.md, 4 Dec 2026)
+# The owner's own numbers are NOT here: they are typed on the Money plan screen and kept in data/capital/plan.json.
+# This file only holds (1) the buckets a first empty plan starts with and (2) facts the warnings are worked out from.
+# A warning never blocks: the owner may keep it by typing a reason. Only the checks in capital_plan.py block.
+
+# A first empty plan. The tool proposes no amount: every bucket starts off with 0.
+first_plan_total = 0
+
+# Warn when one bucket is more than this share of the total (the owner may keep it with a reason).
+concentration_percent = 50
+
+# Segments. tested_minimum = the money the tested system was run with (0 = nothing tested);
+# worst_trade = the most one trade can lose in the tested system (0 = not known); rule_passed = a rule passed its test.
+# Sources: tools/paper_portfolio.py (F&O Rs 1,50,000; worst trade Rs 31,500), long_term/paper_long_term.py (Rs 1,00,000).
+[[segment]]
+id = "longterm"
+name = "Long term"
+tested_minimum = 100000
+worst_trade = 0
+rule_passed = false          # paper period still running
+[[segment]]
+id = "fno"
+name = "F&O"
+tested_minimum = 150000
+worst_trade = 31500
+rule_passed = false          # paper month still running
+[[segment]]
+id = "intraday"
+name = "Intraday"
+tested_minimum = 0
+worst_trade = 0
+rule_passed = false          # docs/INTRADAY_LOOP_FINAL.md: no rule passed
+[[segment]]
+id = "shortterm"
+name = "Short term"
+tested_minimum = 0
+worst_trade = 0
+rule_passed = false          # docs/SHORT_TERM_RESULT.md: 0 of 6 rules met the target
+[[segment]]
+id = "ipo"
+name = "IPO"
+tested_minimum = 0
+worst_trade = 0
+rule_passed = false          # information only: the owner applies through the bank

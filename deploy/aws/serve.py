@@ -26,10 +26,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "tools")]
 
+from abhi_trader.risk.capital_plan import CapitalPlans      # noqa: E402
 from abhi_trader.dashboard.controls import Controls          # noqa: E402
 from abhi_trader.dashboard.login import Logins, read_password   # noqa: E402
 from abhi_trader.dashboard.web_app import Dashboard          # noqa: E402
 from live_paper_day import read_env_key                      # noqa: E402
+import live_day_check as live                                 # noqa: E402
+import news_check                                             # noqa: E402
+from abhi_trader.news import watch_news                       # noqa: E402
+from abhi_trader.sources.news_feeds import FEEDS              # noqa: E402
 from open_dashboard import (INDIA, IpoRefresher, PaperRunner, keep_ipos_fresh,   # noqa: E402
                             keep_paper_trading, paper_due)
 
@@ -110,13 +115,15 @@ def main() -> int:
     refresher = IpoRefresher() if switched_on("AUTO_IPO_REFRESH") else None
     paper = PaperRunner() if switched_on("AUTO_PAPER") else None
     live_paper = switched_on("AUTO_LIVE_PAPER")
+    news_watch = switched_on("AUTO_NEWS_WATCH")
     server = Dashboard(PORT, screens, Controls(ROOT), Logins(ENV),
                        long_term=ROOT / "data" / "long_term", ipo=ROOT / "data" / "ipo",
-                       ipo_refresh=refresher, paper_run=paper, bind="0.0.0.0", public_port=public_port)
+                       ipo_refresh=refresher, paper_run=paper, bind="0.0.0.0", public_port=public_port,
+                       capital=CapitalPlans(ROOT / "data" / "capital"))
     signal.signal(signal.SIGTERM, stop_on_sigterm)
     print(f"ABHI AI Trader is running. Through the SSH tunnel open http://127.0.0.1:{public_port}/ "
           f"(IPO refresh {'on' if refresher else 'off'}, long-term paper trader {'on' if paper else 'off'}, "
-          f"live paper day {'on' if live_paper else 'off'}).",
+          f"live paper day {'on' if live_paper else 'off'}, news watch {'on' if news_watch else 'off'}).",
           flush=True)
     if refresher:
         refresher()
@@ -126,6 +133,11 @@ def main() -> int:
         started = datetime.now(INDIA)
         threading.Thread(target=keep_paper_trading, kwargs={
             "run": paper, "last_day": started.date() if paper_due(started, None) else None}, daemon=True).start()
+    if news_watch:                       # headlines all day and night: no AI, no cost, nothing decided by it
+        places = live.Places()
+        threading.Thread(target=watch_news.keep_collecting, daemon=True, kwargs={
+            "collect": lambda now: news_check.collect_only(places, now),
+            "state_file": ROOT / "data" / "news_live" / watch_news.STATE_NAME, "feed_count": len(FEEDS)}).start()
     if live_paper:
         threading.Thread(target=keep_live_paper_trading, kwargs={"run": run_live_paper_day}, daemon=True).start()
     try:

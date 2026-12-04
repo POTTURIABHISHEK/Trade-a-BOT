@@ -2,13 +2,14 @@
 dashboardApi.ts
 
 WHAT IT DOES : Sends the screens' requests to the Python tool on this PC: log in, status, Stop and resume, and
-               reading the saved long-term facts, long-term paper trading and IPO ratings, and starting a
-               long-term PAPER trading run.
+               reading the saved long-term facts, long-term paper trading and IPO ratings, starting a
+               long-term PAPER trading run, and reading, checking and changing the owner's money plan.
 WHY NEEDED   : One place handles failures, so no screen ever treats a missing answer as success.
 CHANGE IT    : when Python gains a new request.
 BUILD STAGE  : 8 (Controller, dashboard, reports)
 STATUS       : BUILT (stage 8). It talks only to the address the screens came from.
 */
+import type { CapitalCheck, CapitalReply, CapitalState, Plan } from "../types/capitalData";
 import type { IpoList } from "../types/ipoData";
 import type { LongTermAnswer, LongTermCompany, LongTermList, LongTermPaper, PaperRunState } from "../types/longTermData";
 import type { SystemStatus } from "../types/screenData";
@@ -33,6 +34,9 @@ export interface DashboardApi {
   paperRun(): Promise<RequestResult>; // starts a long-term PAPER trading run (never an order)
   ipoList(): Promise<LongTermAnswer<IpoList>>;
   ipoRefresh(): Promise<RequestResult>;
+  capital(): Promise<LongTermAnswer<CapitalState>>; // the owner's money plan
+  capitalCheck(plan: Plan): Promise<LongTermAnswer<CapitalCheck>>; // judges a plan; saves nothing
+  capitalChange(action: "save" | "switch" | "delete" | "move", fields: Record<string, string>): Promise<CapitalReply>;
 }
 
 const NO_ANSWER = "The tool did not answer. Check that its black window is open.";
@@ -105,6 +109,21 @@ export const dashboardApi: DashboardApi = {
   longTermCompany: (symbol) => read<LongTermCompany>(`/api/longterm/company?symbol=${encodeURIComponent(symbol)}`),
   longTermPaper: () => read<LongTermPaper>("/api/longterm/paper"),
   ipoList: () => read<IpoList>("/api/ipo/list"),
+  capital: () => read<CapitalState>("/api/capital"),
+  async capitalCheck(plan) {
+    const reply = await call("/api/capital/check", { plan: JSON.stringify(plan) });
+    if (!reply) return { kind: "no_answer" };
+    if (reply.status === 401) return { kind: "logged_out" };
+    if (reply.status !== 200) return { kind: "missing", message: String(reply.data["message"] ?? "Not checked.") };
+    return { kind: "ok", data: reply.data as unknown as CapitalCheck };
+  },
+  async capitalChange(action, fields) {
+    const reply = await call(`/api/capital/${action}`, fields);
+    if (!reply) return { done: false, message: `NOT DONE. ${NO_ANSWER}`, problems: [], state: null };
+    if (reply.status === 200) return { done: true, message: "Done.", problems: [], state: reply.data as unknown as CapitalState };
+    const problems = Array.isArray(reply.data["problems"]) ? reply.data["problems"].map(String) : [];
+    return { done: false, message: `NOT DONE. ${String(reply.data["message"] ?? "Python did not confirm it.")}`, problems, state: null };
+  },
   paperRunState: () => read<PaperRunState>("/api/longterm/paperrun"),
   async paperRun() {
     const reply = await call("/api/longterm/paperrun", {});

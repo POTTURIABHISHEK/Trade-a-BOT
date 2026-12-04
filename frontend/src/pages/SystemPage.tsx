@@ -1,7 +1,8 @@
 /*
 SystemPage.tsx
 
-WHAT IT DOES : Shows the real state of this PC's tool: the data download, the strategy test and the Stop switch.
+WHAT IT DOES : Shows the real state of this PC's tool: the data download, the strategy test, whether news is being
+               collected, and the Stop switch.
 WHY NEEDED   : You can see progress without opening files or windows.
 CHANGE IT    : when Python reports something new.
 BUILD STAGE  : 8 (Controller, dashboard, reports)
@@ -34,6 +35,38 @@ const TEST = {
   failed: { kind: "bad", text: "Failed the first period" },
   passed: { kind: "good", text: "Passed the first period (not approval to trade)" },
 } as const;
+
+/** Is the news really being collected? Stale when no feed has been read for three rounds. */
+export function NewsWatchCard({ status }: { status: SystemStatus }) {
+  const watch = status.newsWatch;
+  if (!watch)
+    return (
+      <Card title="News collection">
+        <Badge kind="warn">NOT KNOWN: the news watcher has not run here</Badge>
+        <p className="note">It runs on the AWS server (AUTO_NEWS_WATCH), not on Open Dashboard.bat. Nothing is shown as collected.</p>
+      </Card>
+    );
+  const since = watch.last_success ? minutesBetween(watch.last_success, status.checkedAt) : null;
+  const stale = since === null || since > watch.interval_minutes * 3;
+  return (
+    <Card title="News collection" tone={stale ? "urgent" : undefined}>
+      <Badge kind={stale ? "bad" : watch.feeds_failed > 0 ? "warn" : "good"}>
+        {stale ? "NOT COLLECTING: no feed read lately" : watch.feeds_failed > 0 ? "Collecting, some feeds failing" : "Collecting"}
+      </Badge>
+      <dl className="fields">
+        <Field label="Last read a feed" value={watch.last_success ? `${indiaTime(watch.last_success)} (${timeSince(since)})` : "never"} />
+        <Field label="New headlines last round" value={watch.new_last} />
+        <Field label="New headlines today" value={watch.new_today} />
+        <Field label="Feeds failing" value={`${watch.feeds_failed} of ${watch.feeds_total}`} />
+        <Field label="Reads again every" value={`${watch.interval_minutes} minutes`} />
+      </dl>
+      {Object.entries(watch.problems).map(([feed, why]) => (
+        <p key={feed} className="warnings">{feed}: {why}</p>
+      ))}
+      <p className="note">News is collected and saved only. It changes no decision; Gemini is asked only on a high-impact trigger.</p>
+    </Card>
+  );
+}
 
 export function SystemPage({ status }: { status: SystemStatus | null }) {
   if (!status)
@@ -97,6 +130,7 @@ export function SystemPage({ status }: { status: SystemStatus | null }) {
           <Badge kind="bad">NOT KNOWN: the test record cannot be read</Badge>
         )}
       </Card>
+      <NewsWatchCard status={status} />
       <Card title="Stop switch">
         <Badge kind={status.stopOn ? "bad" : "good"}>
           {status.stopOn ? `STOP IS ON${status.stopReason ? `: ${status.stopReason}` : ""}` : "Stop is off"}

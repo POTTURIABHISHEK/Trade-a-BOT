@@ -25,6 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
+from abhi_trader.risk.capital_plan import CapitalPlans      # noqa: E402
 from abhi_trader.dashboard.controls import Controls          # noqa: E402
 from abhi_trader.dashboard.login import Logins, read_password   # noqa: E402
 from abhi_trader.dashboard.web_app import Dashboard          # noqa: E402
@@ -130,7 +131,8 @@ def main() -> int:
     try:
         server = Dashboard(PORT, screens, Controls(ROOT), Logins(ROOT / ".env"),
                            long_term=ROOT / "data" / "long_term", ipo=ROOT / "data" / "ipo",
-                           ipo_refresh=(refresher := IpoRefresher()), paper_run=(paper := PaperRunner()))
+                           ipo_refresh=(refresher := IpoRefresher()), paper_run=(paper := PaperRunner()),
+                           capital=CapitalPlans(ROOT / "data" / "capital"))
     except OSError:
         print(already_running(PORT))
         return 1
